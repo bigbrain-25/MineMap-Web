@@ -24,9 +24,9 @@ import type { Booking, ItineraryItem, Trip } from './types/minemap'
 type TabKey = 'overview' | 'timeline' | 'vouchers'
 
 const STORAGE_KEYS = {
-  trips: 'minemap_web_demo_trips_v1',
-  itinerary: 'minemap_web_demo_itinerary_v1',
-  bookings: 'minemap_web_demo_bookings_v1',
+  trips: 'minemap_web_demo_trips_v2',
+  itinerary: 'minemap_web_demo_itinerary_v2',
+  bookings: 'minemap_web_demo_bookings_v2',
 }
 
 function loadLocal<T>(key: string, fallback: T[]): T[] {
