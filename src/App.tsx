@@ -1,121 +1,363 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { CalendarDays, Compass, Database, HardDrive, Ticket } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { BookingVouchers } from './components/BookingVouchers'
+import { PaperPlaneIllustration } from './components/EhonIllustrations'
+import { TripsOverview } from './components/TripsOverview'
+import { TripTimeline } from './components/TripTimeline'
+import { DEMO_BOOKINGS, DEMO_ITINERARY, DEMO_TRIPS } from './data/demoData'
+import {
+  checkApiHealth,
+  createBooking,
+  createItineraryItem,
+  createTrip,
+  deleteBooking,
+  deleteItineraryItem,
+  deleteTrip,
+  fetchAllData,
+  updateBooking,
+  updateItineraryItem,
+  updateTrip,
+  uploadVoucherFile,
+} from './lib/api'
+import type { Booking, ItineraryItem, Trip } from './types/minemap'
+
+type TabKey = 'overview' | 'timeline' | 'vouchers'
+
+const STORAGE_KEYS = {
+  trips: 'minemap_web_demo_trips_v1',
+  itinerary: 'minemap_web_demo_itinerary_v1',
+  bookings: 'minemap_web_demo_bookings_v1',
+}
+
+function loadLocal<T>(key: string, fallback: T[]): T[] {
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return fallback
+    return JSON.parse(raw) as T[]
+  } catch {
+    return fallback
+  }
+}
+
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result || ''))
+    reader.readAsDataURL(file)
+  })
+}
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [activeTab, setActiveTab] = useState<TabKey>('overview')
+  const [isD1Connected, setIsD1Connected] = useState(false)
+  const [r2Enabled, setR2Enabled] = useState(false)
+
+  const [trips, setTrips] = useState<Trip[]>(() => loadLocal(STORAGE_KEYS.trips, DEMO_TRIPS))
+  const [itineraryItems, setItineraryItems] = useState<ItineraryItem[]>(() =>
+    loadLocal(STORAGE_KEYS.itinerary, DEMO_ITINERARY),
+  )
+  const [bookings, setBookings] = useState<Booking[]>(() =>
+    loadLocal(STORAGE_KEYS.bookings, DEMO_BOOKINGS),
+  )
+
+  const [selectedTripId, setSelectedTripId] = useState<string | null>(
+    () => loadLocal(STORAGE_KEYS.trips, DEMO_TRIPS)[0]?.id ?? null,
+  )
+  const [highlightedBooking, setHighlightedBooking] = useState<Booking | null>(null)
+
+  // 啟動時偵測 Cloudflare Worker D1 API 是否可用，否則自動維持本機體驗模式
+  useEffect(() => {
+    let cancelled = false
+
+    const initBackend = async () => {
+      const health = await checkApiHealth()
+      if (cancelled || !health.ok) return
+
+      try {
+        const data = await fetchAllData()
+        if (cancelled) return
+        setIsD1Connected(true)
+        setR2Enabled(Boolean(health.r2Enabled))
+        setTrips(data.trips)
+        setBookings(data.bookings)
+        setItineraryItems(data.items)
+        setSelectedTripId((prev) =>
+          prev && data.trips.some((t) => t.id === prev) ? prev : data.trips[0]?.id ?? null,
+        )
+      } catch {
+        // 若 D1 尚未完成 migration 或查詢失敗，安全退回本機體驗模式
+      }
+    }
+
+    void initBackend()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // 本機體驗模式自動儲存至 localStorage
+  useEffect(() => {
+    if (!isD1Connected) {
+      localStorage.setItem(STORAGE_KEYS.trips, JSON.stringify(trips))
+    }
+  }, [trips, isD1Connected])
+
+  useEffect(() => {
+    if (!isD1Connected) {
+      localStorage.setItem(STORAGE_KEYS.itinerary, JSON.stringify(itineraryItems))
+    }
+  }, [itineraryItems, isD1Connected])
+
+  useEffect(() => {
+    if (!isD1Connected) {
+      localStorage.setItem(STORAGE_KEYS.bookings, JSON.stringify(bookings))
+    }
+  }, [bookings, isD1Connected])
+
+  const selectedTrip = useMemo(
+    () => trips.find((t) => t.id === selectedTripId) ?? null,
+    [trips, selectedTripId],
+  )
+
+  const tripBookings = useMemo(
+    () => (selectedTrip ? bookings.filter((b) => b.trip_id === selectedTrip.id) : []),
+    [bookings, selectedTrip],
+  )
+
+  const tripItems = useMemo(
+    () => (selectedTrip ? itineraryItems.filter((i) => i.trip_id === selectedTrip.id) : []),
+    [itineraryItems, selectedTrip],
+  )
+
+  // CRUD：Trips
+  const handleSaveTrip = async (data: Omit<Trip, 'id'>, existingId?: string) => {
+    if (isD1Connected) {
+      if (existingId) {
+        const updated = await updateTrip(existingId, data)
+        setTrips((prev) => prev.map((t) => (t.id === existingId ? updated : t)))
+      } else {
+        const created = await createTrip(data)
+        setTrips((prev) => [...prev, created])
+        setSelectedTripId(created.id)
+      }
+      return
+    }
+
+    if (existingId) {
+      setTrips((prev) => prev.map((t) => (t.id === existingId ? { ...t, ...data } : t)))
+    } else {
+      const newTrip: Trip = { ...data, id: crypto.randomUUID() }
+      setTrips((prev) => [...prev, newTrip])
+      setSelectedTripId(newTrip.id)
+    }
+  }
+
+  const handleDeleteTrip = async (tripId: string) => {
+    if (isD1Connected) {
+      await deleteTrip(tripId)
+    }
+    setTrips((prev) => {
+      const next = prev.filter((t) => t.id !== tripId)
+      if (selectedTripId === tripId) {
+        setSelectedTripId(next[0]?.id ?? null)
+      }
+      return next
+    })
+    setItineraryItems((prev) => prev.filter((i) => i.trip_id !== tripId))
+    setBookings((prev) => prev.filter((b) => b.trip_id !== tripId))
+  }
+
+  // CRUD：Itinerary Items
+  const handleSaveItem = async (data: Omit<ItineraryItem, 'id'>, existingId?: string) => {
+    if (isD1Connected) {
+      if (existingId) {
+        const updated = await updateItineraryItem(existingId, data)
+        setItineraryItems((prev) => prev.map((i) => (i.id === existingId ? updated : i)))
+      } else {
+        const created = await createItineraryItem(data)
+        setItineraryItems((prev) => [...prev, created])
+      }
+      return
+    }
+
+    if (existingId) {
+      setItineraryItems((prev) => prev.map((i) => (i.id === existingId ? { ...i, ...data } : i)))
+    } else {
+      setItineraryItems((prev) => [...prev, { ...data, id: crypto.randomUUID() }])
+    }
+  }
+
+  const handleDeleteItem = async (itemId: string) => {
+    if (isD1Connected) {
+      await deleteItineraryItem(itemId)
+    }
+    setItineraryItems((prev) => prev.filter((i) => i.id !== itemId))
+  }
+
+  // CRUD：Bookings & Voucher Upload
+  const handleSaveBooking = async (
+    data: Omit<Booking, 'id'>,
+    file?: File | null,
+    existingId?: string,
+  ) => {
+    let filePath = data.file_path ?? null
+    let previewUrl = data.preview_url ?? null
+
+    if (file) {
+      if (isD1Connected && r2Enabled) {
+        const uploaded = await uploadVoucherFile(file)
+        if (uploaded) {
+          filePath = uploaded.file_path
+          previewUrl = uploaded.preview_url
+        } else {
+          previewUrl = await fileToDataUrl(file)
+        }
+      } else {
+        previewUrl = await fileToDataUrl(file)
+      }
+    }
+
+    const payload: Omit<Booking, 'id'> = {
+      ...data,
+      file_path: filePath,
+      file_name: file?.name ?? data.file_name ?? null,
+      preview_url: previewUrl,
+    }
+
+    if (isD1Connected) {
+      if (existingId) {
+        const updated = await updateBooking(existingId, payload)
+        setBookings((prev) => prev.map((b) => (b.id === existingId ? updated : b)))
+      } else {
+        const created = await createBooking(payload)
+        setBookings((prev) => [created, ...prev])
+      }
+      return
+    }
+
+    if (existingId) {
+      setBookings((prev) => prev.map((b) => (b.id === existingId ? { ...b, ...payload } : b)))
+    } else {
+      setBookings((prev) => [{ ...payload, id: crypto.randomUUID() }, ...prev])
+    }
+  }
+
+  const handleDeleteBooking = async (bookingId: string) => {
+    if (isD1Connected) {
+      await deleteBooking(bookingId)
+    }
+    setBookings((prev) => prev.filter((b) => b.id !== bookingId))
+    setItineraryItems((prev) =>
+      prev.map((item) => (item.booking_id === bookingId ? { ...item, booking_id: null } : item)),
+    )
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="min-h-screen bg-[#FFFCF6] text-[#3E3A39] pb-12">
+      <header className="max-w-6xl mx-auto px-4 pt-5 pb-3">
+        <div className="ehon-card p-4 sm:px-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-[#FFFCF6]">
+          <div className="flex items-center gap-3.5">
+            <PaperPlaneIllustration className="w-14 h-14 shrink-0" />
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-2xl font-bold tracking-tight">MineMap-Web</h1>
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] bg-[#B9DAA5]">
+                  旅遊隨身助理
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-[#3E3A39]/75 mt-0.5 flex items-center gap-1.5">
+                {isD1Connected ? (
+                  <>
+                    <Database className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      Cloudflare D1 雲端資料庫同步中{r2Enabled ? '（含 R2 憑證儲存）' : ''}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <HardDrive className="w-3.5 h-3.5 shrink-0" />
+                    <span>本機體驗模式（部署至 Cloudflare Workers 並綁定 D1 後自動雲端同步）</span>
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab('overview')}
+              className={`ehon-btn px-3.5 py-2 text-sm font-bold flex items-center gap-1.5 ${
+                activeTab === 'overview' ? 'bg-[#F6D27A]' : 'bg-[#FFFCF6]'
+              }`}
+            >
+              <Compass className="w-4 h-4" />
+              旅程總覽
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('timeline')}
+              className={`ehon-btn px-3.5 py-2 text-sm font-bold flex items-center gap-1.5 ${
+                activeTab === 'timeline' ? 'bg-[#F2A497]' : 'bg-[#FFFCF6]'
+              }`}
+            >
+              <CalendarDays className="w-4 h-4" />
+              時間軸 & 地圖
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('vouchers')}
+              className={`ehon-btn px-3.5 py-2 text-sm font-bold flex items-center gap-1.5 ${
+                activeTab === 'vouchers' ? 'bg-[#A8D3E6]' : 'bg-[#FFFCF6]'
+              }`}
+            >
+              <Ticket className="w-4 h-4" />
+              預訂憑證
+            </button>
+          </div>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      </header>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      <main className="max-w-6xl mx-auto px-4 mt-2">
+        {activeTab === 'overview' && (
+          <TripsOverview
+            trips={trips}
+            selectedTripId={selectedTripId}
+            onSelectTrip={(id) => {
+              setSelectedTripId(id)
+              setActiveTab('timeline')
+            }}
+            onSaveTrip={handleSaveTrip}
+            onDeleteTrip={handleDeleteTrip}
+          />
+        )}
+
+        {activeTab === 'timeline' && (
+          <TripTimeline
+            trip={selectedTrip}
+            items={tripItems}
+            bookings={tripBookings}
+            onSaveItem={handleSaveItem}
+            onDeleteItem={handleDeleteItem}
+            onOpenBooking={(booking) => {
+              setHighlightedBooking(booking)
+              setActiveTab('vouchers')
+            }}
+          />
+        )}
+
+        {activeTab === 'vouchers' && (
+          <BookingVouchers
+            trip={selectedTrip}
+            bookings={tripBookings}
+            highlightedBooking={highlightedBooking}
+            onClearHighlight={() => setHighlightedBooking(null)}
+            onSaveBooking={handleSaveBooking}
+            onDeleteBooking={handleDeleteBooking}
+          />
+        )}
+      </main>
+    </div>
   )
 }
 

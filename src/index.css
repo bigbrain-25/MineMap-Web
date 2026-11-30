@@ -1,111 +1,100 @@
-:root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
+@layer base {
   :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
+    --bg-washi: #FFFCF6;
+    --ink-dark: #3E3A39;
+    --accent-coral: #F2A497;
+    --accent-yamabuki: #F6D27A;
+    --accent-mizuiro: #A8D3E6;
+    --accent-wakatake: #B9DAA5;
   }
 
-  #social .button-icon {
-    filter: invert(1) brightness(2);
+  html,
+  body {
+    background-color: #FFFCF6;
+    color: #3E3A39;
+    font-family: "Huninn", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
+/* 日系繪本風：3px 墨灰粗線框、大圓角、平塗無漸層 */
+.ehon-card {
+  background-color: #FFFCF6;
+  border: 3px solid #3E3A39;
+  border-radius: 22px;
+  box-shadow: 4px 4px 0px #3E3A39;
 }
 
-body {
-  margin: 0;
+.ehon-card-sm {
+  background-color: #FFFCF6;
+  border: 3px solid #3E3A39;
+  border-radius: 16px;
+  box-shadow: 3px 3px 0px #3E3A39;
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+.ehon-btn {
+  border: 3px solid #3E3A39;
+  border-radius: 16px;
+  box-shadow: 3px 3px 0px #3E3A39;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+  cursor: pointer;
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
+.ehon-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0px #3E3A39;
+}
+
+.ehon-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #3E3A39;
+}
+
+.ehon-input {
+  background-color: #FFFCF6;
+  border: 3px solid #3E3A39;
+  border-radius: 14px;
+  padding: 0.55rem 0.85rem;
+  color: #3E3A39;
+  outline: none;
+  transition: box-shadow 0.15s ease;
+}
+
+.ehon-input:focus {
+  box-shadow: 3px 3px 0px #3E3A39;
+}
+
+/* 插圖輕輕動動畫 */
+@keyframes floatGentle {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(1.2deg);
   }
 }
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
+
+@keyframes wiggleGentle {
+  0%, 100% {
+    transform: rotate(-1.5deg);
+  }
+  50% {
+    transform: rotate(1.5deg);
   }
 }
-p {
-  margin: 0;
+
+.animate-float-gentle {
+  animation: floatGentle 3.8s ease-in-out infinite;
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+.animate-wiggle-gentle {
+  animation: wiggleGentle 4.2s ease-in-out infinite;
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+/* MapLibre 繪本風容器 */
+.maplibregl-map {
+  font-family: "Huninn", "PingFang TC", sans-serif;
 }

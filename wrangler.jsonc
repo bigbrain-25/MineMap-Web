@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "minemap-web",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-30",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "minemap-db",
+      "database_id": "a2d7de68-8c63-43f4-a31b-ef4d84b136e4",
+      "migrations_dir": "migrations"
+    }
+  ]
+  // 若需啟用 R2 儲存大型憑證檔案，可取消下方註解並填入實際 bucket_name：
+  // ,
+  // "r2_buckets": [
+  //   {
+  //     "binding": "VOUCHERS_BUCKET",
+  //     "bucket_name": "minemap-vouchers"
+  //   }
+  // ]
+}
