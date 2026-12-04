@@ -16,13 +16,11 @@
       "database_id": "a2d7de68-8c63-43f4-a31b-ef4d84b136e4",
       "migrations_dir": "migrations"
     }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "VOUCHERS_BUCKET",
+      "bucket_name": "mine-attachments"
+    }
   ]
-  // 若需啟用 R2 儲存大型憑證檔案，可取消下方註解並填入實際 bucket_name：
-  // ,
-  // "r2_buckets": [
-  //   {
-  //     "binding": "VOUCHERS_BUCKET",
-  //     "bucket_name": "minemap-vouchers"
-  //   }
-  // ]
 }

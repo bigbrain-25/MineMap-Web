@@ -14,6 +14,12 @@ interface R2ObjectBody {
   httpMetadata?: { contentType?: string }
 }
 
+interface R2Objects {
+  objects: Array<{ key: string }>
+  truncated: boolean
+  cursor?: string
+}
+
 interface R2Bucket {
   put(
     key: string,
@@ -22,6 +28,7 @@ interface R2Bucket {
   ): Promise<unknown>
   get(key: string): Promise<R2ObjectBody | null>
   delete(key: string): Promise<void>
+  list(options?: { prefix?: string; limit?: number; cursor?: string }): Promise<R2Objects>
 }
 
 interface AssetsFetcher {
@@ -32,6 +39,226 @@ export interface Env {
   DB: D1Database
   ASSETS: AssetsFetcher
   VOUCHERS_BUCKET?: R2Bucket
+}
+
+export interface AppSummaryResponse {
+  appId: 'minemap' | 'minecar' | 'minemoney' | 'minelist'
+  name: string
+  url: string
+  version?: string
+  status: 'healthy' | 'degraded' | 'offline'
+  latencyMs: number
+  checkedAt: string
+  infra: {
+    worker: 'ok' | 'error'
+    d1: {
+      status: 'ok' | 'error'
+      recordCount?: number
+    }
+    r2: {
+      status: 'ok' | 'error' | 'unconfigured'
+      prefix: string
+      objectCount?: number
+    }
+  }
+  highlights: Array<{
+    id: string
+    level: 'info' | 'warning' | 'urgent'
+    title: string
+    detail?: string
+    actionPath?: string
+  }>
+}
+
+const APP_VERSION = 'v1.1'
+const APP_URL = 'https://minemap.krkl.site'
+const R2_PREFIX = 'minemap/'
+const HKT_OFFSET_MS = 8 * 60 * 60 * 1000
+const MS_PER_DAY = 86_400_000
+
+function getTodayDateString(): string {
+  return new Date(Date.now() + HKT_OFFSET_MS).toISOString().slice(0, 10)
+}
+
+function diffDays(fromYmd: string, toYmd: string): number {
+  const fromMs = Date.parse(`${fromYmd}T00:00:00Z`)
+  const toMs = Date.parse(`${toYmd}T00:00:00Z`)
+  if (Number.isNaN(fromMs) || Number.isNaN(toMs)) return 0
+  return Math.round((toMs - fromMs) / MS_PER_DAY)
+}
+
+async function countR2ObjectsByPrefix(bucket: R2Bucket, prefix: string): Promise<number> {
+  let count = 0
+  let cursor: string | undefined
+  for (let page = 0; page < 10; page += 1) {
+    const listed = await bucket.list({ prefix, limit: 1000, cursor })
+    count += listed.objects.length
+    if (!listed.truncated || !listed.cursor) break
+    cursor = listed.cursor
+  }
+  return count
+}
+
+async function handleSummary(env: Env): Promise<Response> {
+  const startedAt = Date.now()
+  const today = getTodayDateString()
+  const highlights: AppSummaryResponse['highlights'] = []
+
+  const d1: AppSummaryResponse['infra']['d1'] = { status: 'error' }
+  const r2: AppSummaryResponse['infra']['r2'] = env.VOUCHERS_BUCKET
+    ? { status: 'error', prefix: R2_PREFIX }
+    : { status: 'unconfigured', prefix: R2_PREFIX }
+
+  const d1Task = (async () => {
+    if (!env.DB) {
+      throw new Error('D1 binding "DB" is not configured')
+    }
+
+    const countRow = await env.DB.prepare('SELECT COUNT(*) AS count FROM trips').first<{
+      count: number
+    }>()
+    const recordCount = Number(countRow?.count ?? 0)
+    d1.status = 'ok'
+    d1.recordCount = recordCount
+
+    const [activeTripsResult, pendingBookingsResult] = await Promise.all([
+      env.DB.prepare(
+        'SELECT id, title, country_flag, start_date, end_date FROM trips WHERE end_date >= ? ORDER BY start_date ASC LIMIT 2',
+      )
+        .bind(today)
+        .all<{
+          id: string
+          title: string
+          country_flag: string
+          start_date: string
+          end_date: string
+        }>()
+        .catch((err) => {
+          console.error('[summary] active trips query failed:', err)
+          return { results: [] }
+        }),
+      env.DB.prepare(
+        `SELECT b.status AS status, COUNT(*) AS count
+         FROM bookings b
+         INNER JOIN trips t ON b.trip_id = t.id
+         WHERE t.end_date >= ? AND b.status IN ('pending', 'not_booked')
+         GROUP BY b.status`,
+      )
+        .bind(today)
+        .all<{ status: string; count: number }>()
+        .catch((err) => {
+          console.error('[summary] pending bookings query failed:', err)
+          return { results: [] }
+        }),
+    ])
+
+    let nearestDaysUntil: number | null = null
+    for (const trip of activeTripsResult.results) {
+      const isOngoing = trip.start_date <= today && trip.end_date >= today
+      if (isOngoing) {
+        nearestDaysUntil = 0
+        highlights.push({
+          id: `trip-ongoing-${trip.id}`,
+          level: 'info',
+          title: `旅程進行中：${trip.country_flag} ${trip.title}`,
+          detail: `${trip.start_date} – ${trip.end_date}`,
+          actionPath: '/',
+        })
+      } else {
+        const daysUntil = Math.max(1, diffDays(today, trip.start_date))
+        if (nearestDaysUntil === null || daysUntil < nearestDaysUntil) {
+          nearestDaysUntil = daysUntil
+        }
+        const level: 'info' | 'warning' | 'urgent' =
+          daysUntil <= 7 ? 'urgent' : daysUntil <= 30 ? 'warning' : 'info'
+        highlights.push({
+          id: `trip-upcoming-${trip.id}`,
+          level,
+          title: `即將出發：${trip.country_flag} ${trip.title}（${daysUntil} 天後）`,
+          detail: `${trip.start_date} – ${trip.end_date}`,
+          actionPath: '/',
+        })
+      }
+    }
+
+    let pendingCount = 0
+    let notBookedCount = 0
+    for (const row of pendingBookingsResult.results) {
+      if (row.status === 'pending') pendingCount += Number(row.count ?? 0)
+      if (row.status === 'not_booked') notBookedCount += Number(row.count ?? 0)
+    }
+    const unresolvedCount = pendingCount + notBookedCount
+    if (unresolvedCount > 0) {
+      const parts: string[] = []
+      if (notBookedCount > 0) parts.push(`未預訂 ${notBookedCount} 項`)
+      if (pendingCount > 0) parts.push(`待確認 ${pendingCount} 項`)
+      const isSoon = nearestDaysUntil !== null && nearestDaysUntil <= 14
+      highlights.push({
+        id: 'bookings-unresolved',
+        level: isSoon ? 'urgent' : 'warning',
+        title: `尚有 ${unresolvedCount} 項行程預訂待處理`,
+        detail: parts.join('、'),
+        actionPath: '/',
+      })
+    }
+
+    if (highlights.length === 0) {
+      highlights.push({
+        id: 'minemap-overview',
+        level: 'info',
+        title: recordCount > 0 ? `已收錄 ${recordCount} 趟旅程` : '尚未建立旅程',
+        detail: '旅程與預訂資料已連線至 D1',
+        actionPath: '/',
+      })
+    }
+  })().catch((err) => {
+    console.error('[summary] D1 query failed:', err)
+    d1.status = 'error'
+    highlights.push({
+      id: 'minemap-d1-error',
+      level: 'warning',
+      title: 'D1 資料庫連線異常',
+      detail: '目前無法讀取旅程與預訂摘要',
+      actionPath: '/',
+    })
+  })
+
+  const r2Task = env.VOUCHERS_BUCKET
+    ? countR2ObjectsByPrefix(env.VOUCHERS_BUCKET, R2_PREFIX)
+        .then((objectCount) => {
+          r2.status = 'ok'
+          r2.objectCount = objectCount
+        })
+        .catch((err) => {
+          console.error('[summary] R2 list failed:', err)
+          r2.status = 'error'
+        })
+    : Promise.resolve()
+
+  await Promise.all([d1Task, r2Task])
+
+  const status: AppSummaryResponse['status'] =
+    d1.status === 'ok' && (r2.status === 'ok' || r2.status === 'unconfigured')
+      ? 'healthy'
+      : 'degraded'
+
+  const payload: AppSummaryResponse = {
+    appId: 'minemap',
+    name: 'MineMap',
+    url: APP_URL,
+    version: APP_VERSION,
+    status,
+    latencyMs: Math.max(0, Math.round(Date.now() - startedAt)),
+    checkedAt: new Date().toISOString(),
+    infra: {
+      worker: 'ok',
+      d1,
+      r2,
+    },
+    highlights,
+  }
+
+  return jsonResponse(payload, 200)
 }
 
 function jsonResponse(data: unknown, status = 200): Response {
@@ -74,6 +301,11 @@ export default {
           backend: 'cloudflare-d1',
           r2Enabled: Boolean(env.VOUCHERS_BUCKET),
         })
+      }
+
+      // 輕量唯讀狀態摘要（供 MineHub Service Binding 聚合）
+      if (pathname === '/api/summary' && request.method === 'GET') {
+        return await handleSummary(env)
       }
 
       // 1. Trips 路由
@@ -373,7 +605,7 @@ export default {
         if (!(file instanceof File)) {
           return errorResponse('Missing file field', 400)
         }
-        const key = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
+        const key = `${R2_PREFIX}${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
         await env.VOUCHERS_BUCKET.put(key, await file.arrayBuffer(), {
           httpMetadata: { contentType: file.type || 'application/octet-stream' },
         })
