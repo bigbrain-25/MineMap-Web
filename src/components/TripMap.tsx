@@ -231,7 +231,10 @@ export function TripMap({ items, focusedItemId, onSelectItem }: TripMapProps) {
           {useOsmFallback ? 'OSM 標準圖磚' : 'OpenFreeMap 圖磚'}
         </button>
       </div>
-      <div ref={containerRef} className="w-full h-[300px] sm:h-[380px] bg-[#F5F0E6]" />
+      <div
+        ref={containerRef}
+        className="w-full h-[58dvh] min-h-[340px] lg:h-[calc(100vh-14rem)] lg:min-h-[420px] lg:max-h-[680px] bg-[#F5F0E6]"
+      />
     </div>
   )
 }

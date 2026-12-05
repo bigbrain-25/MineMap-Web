@@ -70,7 +70,7 @@ export interface AppSummaryResponse {
   }>
 }
 
-const APP_VERSION = 'v1.1'
+const APP_VERSION = 'v2.0.1'
 const APP_URL = 'https://minemap.krkl.site'
 const R2_PREFIX = 'minemap/'
 const HKT_OFFSET_MS = 8 * 60 * 60 * 1000

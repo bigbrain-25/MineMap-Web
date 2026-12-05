@@ -1,5 +1,5 @@
 import { Calendar, MapPin, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ThemeAccent, Trip } from '../types/minemap'
 import { CompassIllustration } from './EhonIllustrations'
 
@@ -66,6 +66,15 @@ export function TripsOverview({
   const [themeColor, setThemeColor] = useState<ThemeAccent>('#F2A497')
   const [saving, setSaving] = useState(false)
 
+  useEffect(() => {
+    if (!modalOpen) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setModalOpen(false)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [modalOpen])
+
   const openCreateModal = () => {
     setEditingTrip(null)
     setTitle('')
@@ -89,6 +98,12 @@ export function TripsOverview({
     setNotes(trip.notes || '')
     setThemeColor(trip.theme_color || '#F2A497')
     setModalOpen(true)
+  }
+
+  const handleConfirmDelete = (trip: Trip) => {
+    if (window.confirm(`確定要刪除旅程「${trip.title}」嗎？此操作將一併移除該旅程的行程與憑證。`)) {
+      void onDeleteTrip(trip.id)
+    }
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -115,13 +130,13 @@ export function TripsOverview({
   }
 
   return (
-    <section className="space-y-5">
-      <div className="ehon-card p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-[#FFFCF6]">
-        <div className="flex items-center gap-4">
-          <CompassIllustration className="w-14 h-14 shrink-0" />
+    <section className="space-y-4 sm:space-y-5">
+      <div className="ehon-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-[#FFFCF6]">
+        <div className="flex items-center gap-3.5 sm:gap-4">
+          <CompassIllustration className="w-12 h-12 sm:w-14 sm:h-14 shrink-0" />
           <div>
-            <h2 className="text-xl font-bold text-[#3E3A39]">我的旅程手帳與出發倒數</h2>
-            <p className="text-sm text-[#3E3A39]/80">
+            <h2 className="text-lg sm:text-xl font-bold text-[#3E3A39]">我的旅程手帳與出發倒數</h2>
+            <p className="text-xs sm:text-sm text-[#3E3A39]/80">
               點選旅程卡片即可切換每日行程時間軸、地圖與預訂憑證。
             </p>
           </div>
@@ -139,10 +154,10 @@ export function TripsOverview({
       {trips.length === 0 ? (
         <div className="ehon-card p-10 text-center space-y-3">
           <p className="text-lg font-bold">還沒有任何旅程記錄</p>
-          <p className="text-sm text-[#3E3A39]/75">點擊右上角「新增旅程」，開始規劃你的下一趟冒險！</p>
+          <p className="text-sm text-[#3E3A39]/75">點擊「新增旅程」，開始規劃你的下一趟冒險！</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
           {trips.map((trip) => {
             const countdown = getCountdownInfo(trip.start_date, trip.end_date)
             const isSelected = trip.id === selectedTripId
@@ -150,22 +165,22 @@ export function TripsOverview({
               <article
                 key={trip.id}
                 onClick={() => onSelectTrip(trip.id)}
-                className={`ehon-card p-5 cursor-pointer transition-transform ${
+                className={`ehon-card p-4 sm:p-5 cursor-pointer transition-transform ${
                   isSelected ? 'ring-4 ring-[#3E3A39]/25 -translate-y-0.5' : 'hover:-translate-y-0.5'
                 }`}
                 style={{ backgroundColor: '#FFFCF6' }}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
                     <span
                       className="w-12 h-12 rounded-2xl border-[3px] border-[#3E3A39] flex items-center justify-center text-2xl shrink-0"
                       style={{ backgroundColor: trip.theme_color || '#A8D3E6' }}
                     >
                       {trip.country_flag || '🗺️'}
                     </span>
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-lg font-bold leading-snug">{trip.title}</h3>
+                        <h3 className="text-base sm:text-lg font-bold leading-snug">{trip.title}</h3>
                         {isSelected && (
                           <span className="text-xs px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] bg-[#F6D27A] font-bold">
                             目前檢視中
@@ -173,25 +188,25 @@ export function TripsOverview({
                         )}
                       </div>
                       <p className="text-sm flex items-center gap-1.5 mt-0.5 text-[#3E3A39]/85">
-                        <MapPin className="w-3.5 h-3.5 stroke-[2.5]" />
-                        {trip.destination}
+                        <MapPin className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
+                        <span className="truncate">{trip.destination}</span>
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                     <button
                       type="button"
                       onClick={() => openEditModal(trip)}
-                      className="p-2 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F6D27A] cursor-pointer"
+                      className="p-2.5 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F6D27A] cursor-pointer"
                       aria-label="編輯旅程"
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => onDeleteTrip(trip.id)}
-                      className="p-2 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F2A497] cursor-pointer"
+                      onClick={() => handleConfirmDelete(trip)}
+                      className="p-2.5 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F2A497] cursor-pointer"
                       aria-label="刪除旅程"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -224,14 +239,22 @@ export function TripsOverview({
       )}
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#3E3A39]/45 flex items-center justify-center p-4">
-          <div className="ehon-card w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div
+          className="fixed inset-0 z-50 bg-[#3E3A39]/45 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => setModalOpen(false)}
+        >
+          <div
+            className="ehon-sheet w-full max-w-lg px-5 pt-5 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1.5 rounded-full bg-[#3E3A39]/25 mx-auto sm:hidden" />
             <div className="flex items-center justify-between">
               <h3 className="text-xl font-bold">{editingTrip ? '編輯旅程' : '新增旅程'}</h3>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-xl border-2 border-[#3E3A39] hover:bg-[#F2A497] cursor-pointer"
+                className="p-2 rounded-xl border-2 border-[#3E3A39] hover:bg-[#F2A497] cursor-pointer"
+                aria-label="關閉視窗"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -251,7 +274,7 @@ export function TripsOverview({
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-bold mb-1">圖示/國旗</label>
+                  <label className="block text-sm font-bold mb-1">圖示</label>
                   <input
                     type="text"
                     value={countryFlag}
@@ -274,7 +297,7 @@ export function TripsOverview({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-bold mb-1">出發日期</label>
                   <input
@@ -306,7 +329,7 @@ export function TripsOverview({
                       key={opt.value}
                       type="button"
                       onClick={() => setThemeColor(opt.value)}
-                      className={`px-3 py-1.5 rounded-xl border-[3px] border-[#3E3A39] text-xs font-bold cursor-pointer ${
+                      className={`px-3.5 py-2 rounded-xl border-[3px] border-[#3E3A39] text-xs font-bold cursor-pointer ${
                         themeColor === opt.value ? 'ring-2 ring-[#3E3A39]' : 'opacity-75'
                       }`}
                       style={{ backgroundColor: opt.value }}
@@ -332,14 +355,14 @@ export function TripsOverview({
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="ehon-btn px-4 py-2 bg-[#FFFCF6] font-bold"
+                  className="ehon-btn px-4 py-2.5 bg-[#FFFCF6] font-bold"
                 >
                   取消
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="ehon-btn px-5 py-2 bg-[#F6D27A] font-bold"
+                  className="ehon-btn px-5 py-2.5 bg-[#F6D27A] font-bold"
                 >
                   {saving ? '儲存中...' : '儲存旅程'}
                 </button>

@@ -1,9 +1,12 @@
 import {
   ArrowDown,
   Bus,
+  CalendarCheck,
   Car,
   Clock,
   Footprints,
+  List,
+  Map as MapIcon,
   MapPin,
   Navigation,
   Pencil,
@@ -16,7 +19,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Booking, ItineraryItem, TransportMode, Trip } from '../types/minemap'
 import { TripMap } from './TripMap'
 
@@ -54,6 +57,48 @@ function TransportIcon({ mode }: { mode: TransportMode }) {
     default:
       return <Footprints className="w-4 h-4" />
   }
+}
+
+function getDayDateLabel(startDateStr: string, dayNumber: number): string {
+  const base = new Date(`${startDateStr}T00:00:00`)
+  if (Number.isNaN(base.getTime())) return ''
+  base.setDate(base.getDate() + (dayNumber - 1))
+  return `${base.getMonth() + 1}/${base.getDate()}`
+}
+
+function getTodayDayNumber(trip: Trip | null): number | null {
+  if (!trip) return null
+  const start = new Date(`${trip.start_date}T00:00:00`)
+  const end = new Date(`${trip.end_date}T00:00:00`)
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null
+
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  if (today < start || today > end) return null
+
+  return Math.round((today.getTime() - start.getTime()) / 86400000) + 1
+}
+
+function getCurrentMinutesOfDay(): number {
+  const now = new Date()
+  return now.getHours() * 60 + now.getMinutes()
+}
+
+function parseTimeToMinutes(timeStr: string): number | null {
+  const parts = timeStr.split(':')
+  if (parts.length < 2) return null
+  const h = Number(parts[0])
+  const m = Number(parts[1])
+  if (Number.isNaN(h) || Number.isNaN(m)) return null
+  return h * 60 + m
+}
+
+function formatCountdown(diffMinutes: number): string {
+  if (diffMinutes <= 1) return '即將開始'
+  if (diffMinutes < 60) return `${diffMinutes} 分後`
+  const hrs = Math.floor(diffMinutes / 60)
+  const mins = diffMinutes % 60
+  return mins === 0 ? `${hrs} 小時後` : `${hrs} 小時 ${mins} 分後`
 }
 
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -137,10 +182,15 @@ export function TripTimeline({
   onDeleteItem,
   onOpenBooking,
 }: TripTimelineProps) {
-  const [activeDay, setActiveDay] = useState(1)
+  const todayDay = useMemo(() => getTodayDayNumber(trip), [trip])
+
+  const [activeDay, setActiveDay] = useState<number>(() => getTodayDayNumber(trip) ?? 1)
+  const [mobileView, setMobileView] = useState<'list' | 'map'>('list')
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null)
+  const [nowMinutes, setNowMinutes] = useState<number>(() => getCurrentMinutesOfDay())
   const [modalOpen, setModalOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<ItineraryItem | null>(null)
+  const dayButtonRefs = useRef<Record<number, HTMLButtonElement | null>>({})
 
   const [startTime, setStartTime] = useState('09:00')
   const [placeName, setPlaceName] = useState('')
@@ -152,6 +202,22 @@ export function TripTimeline({
   const [geocoding, setGeocoding] = useState(false)
   const [saving, setSaving] = useState(false)
 
+  // 切換旅程時，自動對齊該旅程的「今天」或 Day 1
+  const tripId = trip?.id ?? null
+  useEffect(() => {
+    setActiveDay(todayDay ?? 1)
+    setFocusedItemId(null)
+  }, [tripId, todayDay])
+
+  useEffect(() => {
+    if (!modalOpen) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setModalOpen(false)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [modalOpen])
+
   const totalDays = useMemo(() => {
     if (!trip) return 1
     const start = new Date(`${trip.start_date}T00:00:00`)
@@ -160,12 +226,62 @@ export function TripTimeline({
   }, [trip])
 
   const safeDay = activeDay > totalDays ? 1 : activeDay
+  const isViewingToday = todayDay !== null && safeDay === todayDay
+
+  // 自動將橫向 Day 切換列捲動到目前選中的天數
+  useEffect(() => {
+    const btn = dayButtonRefs.current[safeDay]
+    if (btn) {
+      btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+    }
+  }, [safeDay, tripId])
+
+  // 檢視「今天」行程時，每分鐘更新一次系統時間以刷新時間提示
+  useEffect(() => {
+    if (!isViewingToday) return
+    setNowMinutes(getCurrentMinutesOfDay())
+    const timer = window.setInterval(() => {
+      setNowMinutes(getCurrentMinutesOfDay())
+    }, 60_000)
+    return () => window.clearInterval(timer)
+  }, [isViewingToday])
 
   const dayItems = useMemo(() => {
     return items
       .filter((i) => i.day_number === safeDay)
       .sort((a, b) => a.start_time.localeCompare(b.start_time))
   }, [items, safeDay])
+
+  // 計算今天目前進行中與下一站索引
+  const todayTimeStatus = useMemo(() => {
+    if (!isViewingToday || dayItems.length === 0) {
+      return { currentIdx: -1, nextIdx: -1, nextDiffMin: 0 }
+    }
+    let currentIdx = -1
+    let nextIdx = -1
+    let nextDiffMin = 0
+
+    dayItems.forEach((item, idx) => {
+      const mins = parseTimeToMinutes(item.start_time)
+      if (mins === null) return
+      if (mins <= nowMinutes) {
+        currentIdx = idx
+      } else if (nextIdx === -1) {
+        nextIdx = idx
+        nextDiffMin = mins - nowMinutes
+      }
+    })
+
+    return { currentIdx, nextIdx, nextDiffMin }
+  }, [isViewingToday, dayItems, nowMinutes])
+
+  const geoCount = useMemo(
+    () =>
+      dayItems.filter(
+        (item) => typeof item.latitude === 'number' && typeof item.longitude === 'number',
+      ).length,
+    [dayItems],
+  )
 
   if (!trip) {
     return (
@@ -197,6 +313,12 @@ export function TripTimeline({
     setLongitude(item.longitude != null ? String(item.longitude) : '')
     setBookingId(item.booking_id || '')
     setModalOpen(true)
+  }
+
+  const handleConfirmDelete = (item: ItineraryItem) => {
+    if (window.confirm(`確定要刪除行程「${item.place_name}」嗎？`)) {
+      void onDeleteItem(item.id)
+    }
   }
 
   const handleGeocode = async () => {
@@ -244,55 +366,124 @@ export function TripTimeline({
   }
 
   return (
-    <section className="space-y-5">
+    <section className="space-y-4 sm:space-y-5">
       {/* 旅程標題列與 Day 分頁切換器 */}
-      <div className="ehon-card p-5 space-y-4">
+      <div className="ehon-card p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] bg-[#F6D27A]">
-              {trip.country_flag} {trip.destination}
-            </span>
-            <h2 className="text-xl font-bold mt-1.5">{trip.title} — 每日時間軸</h2>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] bg-[#F6D27A]">
+                {trip.country_flag} {trip.destination}
+              </span>
+              {isViewingToday && (
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] bg-[#B9DAA5] inline-flex items-center gap-1">
+                  <CalendarCheck className="w-3.5 h-3.5" />
+                  今天行程（Day {todayDay}）
+                </span>
+              )}
+            </div>
+            <h2 className="text-lg sm:text-xl font-bold mt-1.5">{trip.title} — 每日時間軸</h2>
           </div>
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="ehon-btn px-4 py-2 bg-[#B9DAA5] font-bold flex items-center justify-center gap-2 shrink-0"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            新增 Day {safeDay} 行程
-          </button>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {todayDay !== null && safeDay !== todayDay && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveDay(todayDay)
+                  setFocusedItemId(null)
+                }}
+                className="ehon-btn px-3.5 py-2.5 bg-[#F6D27A] text-sm font-bold flex items-center justify-center gap-1.5"
+              >
+                <CalendarCheck className="w-4 h-4" />
+                回到今天 (Day {todayDay})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="ehon-btn px-4 py-2.5 bg-[#B9DAA5] font-bold flex items-center justify-center gap-2 shrink-0"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              新增 Day {safeDay} 行程
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
           {Array.from({ length: totalDays }, (_, idx) => idx + 1).map((day) => {
             const active = day === safeDay
+            const isToday = day === todayDay
+            const dateLabel = getDayDateLabel(trip.start_date, day)
             return (
               <button
                 key={day}
+                ref={(el) => {
+                  dayButtonRefs.current[day] = el
+                }}
                 type="button"
                 onClick={() => {
                   setActiveDay(day)
                   setFocusedItemId(null)
                 }}
-                className={`px-4 py-1.5 rounded-2xl border-[3px] border-[#3E3A39] text-sm font-bold whitespace-nowrap cursor-pointer transition-colors ${
-                  active ? 'bg-[#F2A497] shadow-[2px_2px_0px_#3E3A39]' : 'bg-[#FFFCF6] hover:bg-[#F6D27A]/40'
+                className={`px-3.5 py-1.5 rounded-2xl border-[3px] border-[#3E3A39] text-sm font-bold whitespace-nowrap cursor-pointer transition-colors shrink-0 flex items-center gap-1.5 ${
+                  active
+                    ? 'bg-[#F2A497] shadow-[2px_2px_0px_#3E3A39]'
+                    : isToday
+                      ? 'bg-[#B9DAA5]/70 hover:bg-[#B9DAA5]'
+                      : 'bg-[#FFFCF6] hover:bg-[#F6D27A]/40'
                 }`}
               >
-                Day {day}
+                <span>Day {day}</span>
+                {dateLabel && <span className="text-xs opacity-80 font-medium">{dateLabel}</span>}
+                {isToday && (
+                  <span className="text-[11px] px-1.5 py-0.2 rounded-full border-[1.5px] border-[#3E3A39] bg-[#FFFCF6]">
+                    今天
+                  </span>
+                )}
               </button>
             )
           })}
         </div>
+
+        {/* iPhone / 平板窄螢幕：行程列表 vs 路線地圖快速切換 */}
+        <div className="lg:hidden grid grid-cols-2 gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => setMobileView('list')}
+            className={`ehon-btn py-2 px-3 text-sm font-bold flex items-center justify-center gap-1.5 ${
+              mobileView === 'list' ? 'bg-[#F6D27A]' : 'bg-[#FFFCF6]'
+            }`}
+          >
+            <List className="w-4 h-4" />
+            行程列表 ({dayItems.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileView('map')}
+            className={`ehon-btn py-2 px-3 text-sm font-bold flex items-center justify-center gap-1.5 ${
+              mobileView === 'map' ? 'bg-[#A8D3E6]' : 'bg-[#FFFCF6]'
+            }`}
+          >
+            <MapIcon className="w-4 h-4" />
+            路線地圖 ({geoCount})
+          </button>
+        </div>
       </div>
 
-      {/* 時間軸與地圖雙欄（手機上下排列，桌面左右對照） */}
+      {/* 時間軸與地圖雙欄（iPhone 依切換顯示，Mac 左右並排對照） */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-7 space-y-2.5">
+        <div
+          className={`lg:col-span-7 space-y-2.5 ${
+            mobileView === 'map' ? 'hidden lg:block' : 'block'
+          }`}
+        >
           {dayItems.length === 0 ? (
             <div className="ehon-card p-8 text-center space-y-2">
               <p className="font-bold">Day {safeDay} 尚未安排行程</p>
-              <p className="text-sm text-[#3E3A39]/75">點擊上方「新增 Day {safeDay} 行程」開始排程！</p>
+              <p className="text-sm text-[#3E3A39]/75">
+                點擊上方「新增 Day {safeDay} 行程」開始排程！
+              </p>
             </div>
           ) : (
             dayItems.map((item, idx) => {
@@ -300,21 +491,43 @@ export function TripTimeline({
               const isFocused = item.id === focusedItemId
               const nextItem = dayItems[idx + 1]
               const transit = nextItem ? estimateTransit(item, nextItem) : null
+              const hasCoords = item.latitude != null && item.longitude != null
+
+              const isCurrentNow = isViewingToday && idx === todayTimeStatus.currentIdx
+              const isNextUp = isViewingToday && idx === todayTimeStatus.nextIdx
+              const isPast =
+                isViewingToday &&
+                todayTimeStatus.currentIdx !== -1 &&
+                idx < todayTimeStatus.currentIdx
 
               return (
                 <div key={item.id} className="space-y-2.5">
                   <div
                     onClick={() => setFocusedItemId(item.id)}
-                    className={`ehon-card-sm p-4 cursor-pointer transition-transform ${
-                      isFocused ? 'bg-[#F6D27A]/35 -translate-y-0.5' : 'bg-[#FFFCF6]'
-                    }`}
+                    className={`ehon-card-sm p-3.5 sm:p-4 cursor-pointer transition-transform ${
+                      isFocused
+                        ? 'bg-[#F6D27A]/35 -translate-y-0.5'
+                        : isCurrentNow
+                          ? 'bg-[#B9DAA5]/25 ring-2 ring-[#3E3A39]'
+                          : isNextUp
+                            ? 'bg-[#F6D27A]/20'
+                            : 'bg-[#FFFCF6]'
+                    } ${isPast ? 'opacity-75' : ''}`}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3">
-                        <span className="w-8 h-8 rounded-full border-[3px] border-[#3E3A39] bg-[#F6D27A] font-bold text-sm flex items-center justify-center shrink-0 mt-0.5">
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <span
+                          className={`w-8 h-8 rounded-full border-[3px] border-[#3E3A39] font-bold text-sm flex items-center justify-center shrink-0 mt-0.5 ${
+                            isCurrentNow
+                              ? 'bg-[#B9DAA5]'
+                              : isNextUp
+                                ? 'bg-[#F2A497]'
+                                : 'bg-[#F6D27A]'
+                          }`}
+                        >
                           {idx + 1}
                         </span>
-                        <div className="space-y-1">
+                        <div className="space-y-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] bg-[#A8D3E6]">
                               <Clock className="w-3 h-3" />
@@ -324,16 +537,40 @@ export function TripTimeline({
                               <TransportIcon mode={item.transport_mode} />
                               {TRANSPORT_OPTIONS.find((t) => t.value === item.transport_mode)?.label}
                             </span>
+                            {isCurrentNow && (
+                              <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] bg-[#B9DAA5]">
+                                進行中
+                              </span>
+                            )}
+                            {isNextUp && (
+                              <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] bg-[#F2A497]">
+                                下一站 · {formatCountdown(todayTimeStatus.nextDiffMin)}
+                              </span>
+                            )}
                           </div>
-                          <h3 className="text-base font-bold">{item.place_name}</h3>
+                          <h3 className="text-base font-bold leading-snug">{item.place_name}</h3>
                           {item.notes && <p className="text-sm text-[#3E3A39]/80">{item.notes}</p>}
 
                           <div className="flex flex-wrap items-center gap-2 pt-1">
-                            {item.latitude != null && item.longitude != null && (
-                              <span className="inline-flex items-center gap-1 text-xs text-[#3E3A39]/75 font-medium">
-                                <MapPin className="w-3.5 h-3.5" />
-                                {item.latitude.toFixed(3)}, {item.longitude.toFixed(3)}
-                              </span>
+                            {hasCoords && (
+                              <>
+                                <span className="hidden lg:inline-flex items-center gap-1 text-xs text-[#3E3A39]/75 font-medium">
+                                  <MapPin className="w-3.5 h-3.5" />
+                                  {item.latitude!.toFixed(3)}, {item.longitude!.toFixed(3)}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    setFocusedItemId(item.id)
+                                    setMobileView('map')
+                                  }}
+                                  className="lg:hidden inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[#3E3A39] bg-[#A8D3E6] cursor-pointer"
+                                >
+                                  <MapPin className="w-3.5 h-3.5" />
+                                  地圖定位
+                                </button>
+                              </>
                             )}
                             {linkedBooking && (
                               <button
@@ -352,19 +589,22 @@ export function TripTimeline({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                      <div
+                        className="flex items-center gap-1.5 shrink-0"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <button
                           type="button"
                           onClick={() => openEditModal(item)}
-                          className="p-1.5 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F6D27A] cursor-pointer"
+                          className="p-2.5 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F6D27A] cursor-pointer"
                           aria-label="編輯行程"
                         >
                           <Pencil className="w-4 h-4" />
                         </button>
                         <button
                           type="button"
-                          onClick={() => onDeleteItem(item.id)}
-                          className="p-1.5 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F2A497] cursor-pointer"
+                          onClick={() => handleConfirmDelete(item)}
+                          className="p-2.5 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F2A497] cursor-pointer"
                           aria-label="刪除行程"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -375,7 +615,7 @@ export function TripTimeline({
 
                   {/* 行程與行程之間的交通時間預計連接列 */}
                   {transit && (
-                    <div className="pl-6 pr-2 flex items-center justify-between gap-2">
+                    <div className="pl-4 sm:pl-6 pr-1 sm:pr-2 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-full border-2 border-dashed border-[#3E3A39] bg-[#FFFCF6]">
                         <ArrowDown className="w-3.5 h-3.5 shrink-0" />
                         <TransportIcon mode={transit.mode} />
@@ -386,7 +626,7 @@ export function TripTimeline({
                           href={transit.mapsUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[#3E3A39] bg-[#A8D3E6] hover:bg-[#F6D27A]"
+                          className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl border-2 border-[#3E3A39] bg-[#A8D3E6] hover:bg-[#F6D27A]"
                         >
                           <Navigation className="w-3 h-3" />
                           路線導航
@@ -400,7 +640,11 @@ export function TripTimeline({
           )}
         </div>
 
-        <div className="lg:col-span-5 lg:sticky lg:top-4">
+        <div
+          className={`lg:col-span-5 lg:sticky lg:top-4 ${
+            mobileView === 'list' ? 'hidden lg:block' : 'block'
+          }`}
+        >
           <TripMap
             items={dayItems}
             focusedItemId={focusedItemId}
@@ -410,8 +654,15 @@ export function TripTimeline({
       </div>
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#3E3A39]/45 flex items-center justify-center p-4">
-          <div className="ehon-card w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div
+          className="fixed inset-0 z-50 bg-[#3E3A39]/45 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => setModalOpen(false)}
+        >
+          <div
+            className="ehon-sheet w-full max-w-lg px-5 pt-5 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1.5 rounded-full bg-[#3E3A39]/25 mx-auto sm:hidden" />
             <div className="flex items-center justify-between">
               <h3 className="text-xl font-bold">
                 {editingItem ? '編輯行程節點' : `新增 Day ${safeDay} 行程`}
@@ -419,14 +670,15 @@ export function TripTimeline({
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-xl border-2 border-[#3E3A39] hover:bg-[#F2A497] cursor-pointer"
+                className="p-2 rounded-xl border-2 border-[#3E3A39] hover:bg-[#F2A497] cursor-pointer"
+                aria-label="關閉視窗"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-3.5">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-bold mb-1">時間</label>
                   <input
@@ -477,7 +729,7 @@ export function TripTimeline({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-bold mb-1">緯度 (選填)</label>
                   <input
@@ -533,14 +785,14 @@ export function TripTimeline({
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="ehon-btn px-4 py-2 bg-[#FFFCF6] font-bold"
+                  className="ehon-btn px-4 py-2.5 bg-[#FFFCF6] font-bold"
                 >
                   取消
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="ehon-btn px-5 py-2 bg-[#F6D27A] font-bold"
+                  className="ehon-btn px-5 py-2.5 bg-[#F6D27A] font-bold"
                 >
                   {saving ? '儲存中...' : '儲存行程'}
                 </button>

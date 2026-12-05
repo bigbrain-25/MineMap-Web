@@ -41,11 +41,15 @@
   box-shadow: 3px 3px 0px #3E3A39;
   transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.ehon-btn:hover {
-  transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0px #3E3A39;
+@media (hover: hover) {
+  .ehon-btn:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0px #3E3A39;
+  }
 }
 
 .ehon-btn:active {
@@ -57,7 +61,9 @@
   background-color: #FFFCF6;
   border: 3px solid #3E3A39;
   border-radius: 14px;
-  padding: 0.55rem 0.85rem;
+  padding: 0.6rem 0.85rem;
+  font-size: 16px;
+  line-height: 1.4;
   color: #3E3A39;
   outline: none;
   transition: box-shadow 0.15s ease;
@@ -65,6 +71,35 @@
 
 .ehon-input:focus {
   box-shadow: 3px 3px 0px #3E3A39;
+}
+
+/* iPhone 底部彈出抽屜 / Mac 置中卡片共用容器 */
+.ehon-sheet {
+  background-color: #FFFCF6;
+  border: 3px solid #3E3A39;
+  border-bottom-width: 0;
+  border-radius: 26px 26px 0 0;
+  box-shadow: 0 -4px 0px #3E3A39;
+  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 640px) {
+  .ehon-sheet {
+    border-bottom-width: 3px;
+    border-radius: 22px;
+    box-shadow: 4px 4px 0px #3E3A39;
+    padding-bottom: 1.5rem;
+  }
+}
+
+/* 隱藏橫向捲動條但保留滑動體驗 */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* 插圖輕輕動動畫 */

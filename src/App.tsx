@@ -253,37 +253,48 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FFFCF6] text-[#3E3A39] pb-12">
-      <header className="max-w-6xl mx-auto px-4 pt-5 pb-3">
-        <div className="ehon-card p-4 sm:px-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-[#FFFCF6]">
-          <div className="flex items-center gap-3.5">
-            <PaperPlaneIllustration className="w-14 h-14 shrink-0" />
-            <div>
+    <div className="min-h-screen bg-[#FFFCF6] text-[#3E3A39] pb-28 md:pb-12">
+      <header className="max-w-7xl mx-auto px-3 sm:px-5 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] md:pt-5 pb-2 md:pb-3">
+        <div className="ehon-card px-3.5 py-3 sm:px-6 sm:py-4 flex items-center justify-between gap-3 bg-[#FFFCF6]">
+          <div className="flex items-center gap-3 min-w-0">
+            <PaperPlaneIllustration className="w-11 h-11 sm:w-14 sm:h-14 shrink-0" />
+            <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-2xl font-bold tracking-tight">MineMap-Web</h1>
-                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] bg-[#B9DAA5]">
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight truncate">
+                  MineMap-Web
+                </h1>
+                <span className="hidden sm:inline-block text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] bg-[#B9DAA5]">
                   旅遊隨身助理
                 </span>
               </div>
-              <p className="text-xs sm:text-sm text-[#3E3A39]/75 mt-0.5 flex items-center gap-1.5">
+              <p className="text-xs sm:text-sm text-[#3E3A39]/75 mt-0.5 flex items-center gap-1.5 truncate">
                 {isD1Connected ? (
                   <>
                     <Database className="w-3.5 h-3.5 shrink-0" />
-                    <span>
-                      Cloudflare D1 雲端資料庫同步中{r2Enabled ? '（含 R2 憑證儲存）' : ''}
+                    <span className="truncate">
+                      <span className="sm:hidden">D1 雲端同步中</span>
+                      <span className="hidden sm:inline">
+                        Cloudflare D1 雲端資料庫同步中{r2Enabled ? '（含 R2 憑證儲存）' : ''}
+                      </span>
                     </span>
                   </>
                 ) : (
                   <>
                     <HardDrive className="w-3.5 h-3.5 shrink-0" />
-                    <span>本機體驗模式（部署至 Cloudflare Workers 並綁定 D1 後自動雲端同步）</span>
+                    <span className="truncate">
+                      <span className="sm:hidden">本機體驗模式</span>
+                      <span className="hidden sm:inline">
+                        本機體驗模式（部署至 Cloudflare Workers 並綁定 D1 後自動雲端同步）
+                      </span>
+                    </span>
                   </>
                 )}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Mac / 桌面版頂部導覽分頁 */}
+          <nav aria-label="主導覽" className="hidden md:flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setActiveTab('overview')}
@@ -314,11 +325,11 @@ function App() {
               <Ticket className="w-4 h-4" />
               預訂憑證
             </button>
-          </div>
+          </nav>
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 mt-2">
+      <main className="max-w-7xl mx-auto px-3 sm:px-5 mt-2">
         {activeTab === 'overview' && (
           <TripsOverview
             trips={trips}
@@ -357,6 +368,45 @@ function App() {
           />
         )}
       </main>
+
+      {/* iPhone / 行動端底部固定 Tab Bar（避開 Home Indicator 安全區） */}
+      <nav
+        aria-label="行動端主導覽"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 px-3 pt-2 pb-[calc(0.65rem+env(safe-area-inset-bottom,0px))] bg-[#FFFCF6]/95 backdrop-blur-sm border-t-[3px] border-[#3E3A39]"
+      >
+        <div className="grid grid-cols-3 gap-2 max-w-md mx-auto">
+          <button
+            type="button"
+            onClick={() => setActiveTab('overview')}
+            className={`ehon-btn py-2 px-2 text-xs font-bold flex flex-col items-center justify-center gap-0.5 ${
+              activeTab === 'overview' ? 'bg-[#F6D27A]' : 'bg-[#FFFCF6]'
+            }`}
+          >
+            <Compass className="w-4 h-4" />
+            <span>旅程總覽</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('timeline')}
+            className={`ehon-btn py-2 px-2 text-xs font-bold flex flex-col items-center justify-center gap-0.5 ${
+              activeTab === 'timeline' ? 'bg-[#F2A497]' : 'bg-[#FFFCF6]'
+            }`}
+          >
+            <CalendarDays className="w-4 h-4" />
+            <span>時間軸</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('vouchers')}
+            className={`ehon-btn py-2 px-2 text-xs font-bold flex flex-col items-center justify-center gap-0.5 ${
+              activeTab === 'vouchers' ? 'bg-[#A8D3E6]' : 'bg-[#FFFCF6]'
+            }`}
+          >
+            <Ticket className="w-4 h-4" />
+            <span>預訂憑證</span>
+          </button>
+        </div>
+      </nav>
     </div>
   )
 }

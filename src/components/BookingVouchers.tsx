@@ -1,8 +1,10 @@
 import {
   BedDouble,
   Car,
+  Check,
   CheckCircle2,
   Clock3,
+  Copy,
   Eye,
   FileText,
   MapPin,
@@ -15,7 +17,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Booking, BookingCategory, BookingStatus, Trip } from '../types/minemap'
 import { TicketStampIllustration } from './EhonIllustrations'
 
@@ -84,6 +86,7 @@ export function BookingVouchers({
   const [modalOpen, setModalOpen] = useState(false)
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null)
   const [previewBooking, setPreviewBooking] = useState<Booking | null>(highlightedBooking)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
 
   const [category, setCategory] = useState<BookingCategory>('flight')
   const [status, setStatus] = useState<BookingStatus>('confirmed')
@@ -96,6 +99,23 @@ export function BookingVouchers({
   const [saving, setSaving] = useState(false)
 
   const activePreview = highlightedBooking || previewBooking
+
+  const closePreview = () => {
+    setPreviewBooking(null)
+    onClearHighlight()
+  }
+
+  useEffect(() => {
+    if (!modalOpen && !activePreview) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (modalOpen) setModalOpen(false)
+        else if (activePreview) closePreview()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [modalOpen, activePreview])
 
   if (!trip) {
     return (
@@ -111,6 +131,25 @@ export function BookingVouchers({
     const matchStatus = statusFilter === 'all' || currentStatus === statusFilter
     return matchCategory && matchStatus
   })
+
+  const handleCopyCode = async (id: string, code: string) => {
+    if (!code) return
+    try {
+      await navigator.clipboard.writeText(code)
+      setCopiedId(id)
+      window.setTimeout(() => {
+        setCopiedId((prev) => (prev === id ? null : prev))
+      }, 1800)
+    } catch {
+      // 若不支援剪貼簿 API 則靜默略過
+    }
+  }
+
+  const handleConfirmDelete = (booking: Booking) => {
+    if (window.confirm(`確定要刪除預訂憑證「${booking.title}」嗎？`)) {
+      void onDeleteBooking(booking.id)
+    }
+  }
 
   const openCreateModal = () => {
     setEditingBooking(null)
@@ -167,14 +206,14 @@ export function BookingVouchers({
   }
 
   return (
-    <section className="space-y-5">
-      <div className="ehon-card p-5 space-y-4">
+    <section className="space-y-4 sm:space-y-5">
+      <div className="ehon-card p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <TicketStampIllustration className="w-12 h-12 shrink-0" />
+          <div className="flex items-center gap-3.5 sm:gap-4">
+            <TicketStampIllustration className="w-11 h-11 sm:w-12 sm:h-12 shrink-0" />
             <div>
-              <h2 className="text-xl font-bold">{trip.title} — 預訂憑證夾</h2>
-              <p className="text-sm text-[#3E3A39]/80">
+              <h2 className="text-lg sm:text-xl font-bold">{trip.title} — 預訂憑證夾</h2>
+              <p className="text-xs sm:text-sm text-[#3E3A39]/80">
                 集中整理機票、住宿、租車與門票編號、預訂狀態及截圖檔案。
               </p>
             </div>
@@ -183,19 +222,19 @@ export function BookingVouchers({
           <button
             type="button"
             onClick={openCreateModal}
-            className="ehon-btn px-4 py-2 bg-[#B9DAA5] font-bold flex items-center justify-center gap-2 shrink-0"
+            className="ehon-btn px-4 py-2.5 bg-[#B9DAA5] font-bold flex items-center justify-center gap-2 shrink-0"
           >
             <Plus className="w-4 h-4 stroke-[3]" />
             新增憑證
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1 sm:flex-wrap sm:overflow-visible">
             <button
               type="button"
               onClick={() => setFilter('all')}
-              className={`px-3.5 py-1 rounded-full border-2 border-[#3E3A39] text-xs font-bold cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full border-2 border-[#3E3A39] text-xs font-bold whitespace-nowrap cursor-pointer shrink-0 ${
                 filter === 'all' ? 'bg-[#3E3A39] text-[#FFFCF6]' : 'bg-[#FFFCF6]'
               }`}
             >
@@ -206,7 +245,7 @@ export function BookingVouchers({
                 key={cat}
                 type="button"
                 onClick={() => setFilter(cat)}
-                className={`px-3.5 py-1 rounded-full border-2 border-[#3E3A39] text-xs font-bold cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full border-2 border-[#3E3A39] text-xs font-bold whitespace-nowrap cursor-pointer shrink-0 ${
                   filter === cat ? 'ring-2 ring-[#3E3A39]' : 'opacity-80'
                 }`}
                 style={{ backgroundColor: CATEGORY_META[cat].color }}
@@ -216,12 +255,12 @@ export function BookingVouchers({
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <span className="text-xs font-bold">預訂狀態：</span>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as 'all' | BookingStatus)}
-              className="px-3 py-1 rounded-full border-2 border-[#3E3A39] bg-[#FFFCF6] text-xs font-bold cursor-pointer"
+              className="px-3 py-1.5 rounded-full border-2 border-[#3E3A39] bg-[#FFFCF6] text-xs font-bold cursor-pointer"
             >
               <option value="all">全部狀態</option>
               {(Object.keys(STATUS_META) as BookingStatus[]).map((st) => (
@@ -244,11 +283,12 @@ export function BookingVouchers({
             const meta = CATEGORY_META[booking.category]
             const currentStatus: BookingStatus = booking.status ?? 'confirmed'
             const statusMeta = STATUS_META[currentStatus]
+            const isCopied = copiedId === booking.id
 
             return (
               <article key={booking.id} className="ehon-card-sm p-4 space-y-3 bg-[#FFFCF6]">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-1.5">
+                  <div className="space-y-1.5 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span
                         className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] text-xs font-bold"
@@ -265,14 +305,14 @@ export function BookingVouchers({
                         {statusMeta.label}
                       </span>
                     </div>
-                    <h3 className="text-base font-bold">{booking.title}</h3>
+                    <h3 className="text-base font-bold leading-snug">{booking.title}</h3>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => setPreviewBooking(booking)}
-                      className="p-1.5 rounded-xl border-2 border-[#3E3A39] bg-[#A8D3E6] hover:bg-[#F6D27A] cursor-pointer"
+                      className="p-2.5 rounded-xl border-2 border-[#3E3A39] bg-[#A8D3E6] hover:bg-[#F6D27A] cursor-pointer"
                       aria-label="查看憑證詳情"
                     >
                       <Eye className="w-4 h-4" />
@@ -280,15 +320,15 @@ export function BookingVouchers({
                     <button
                       type="button"
                       onClick={() => openEditModal(booking)}
-                      className="p-1.5 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F6D27A] cursor-pointer"
+                      className="p-2.5 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F6D27A] cursor-pointer"
                       aria-label="編輯憑證"
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => onDeleteBooking(booking.id)}
-                      className="p-1.5 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F2A497] cursor-pointer"
+                      onClick={() => handleConfirmDelete(booking)}
+                      className="p-2.5 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F2A497] cursor-pointer"
                       aria-label="刪除憑證"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -296,14 +336,32 @@ export function BookingVouchers({
                   </div>
                 </div>
 
-                <div className="text-sm space-y-1 text-[#3E3A39]/85">
+                <div className="text-sm space-y-1.5 text-[#3E3A39]/85">
                   {booking.reference_code && (
-                    <p>
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="font-bold">預訂編號：</span>
                       <code className="px-2 py-0.5 rounded bg-[#F6D27A]/50 border border-[#3E3A39] text-xs font-bold">
                         {booking.reference_code}
                       </code>
-                    </p>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyCode(booking.id, booking.reference_code)}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#B9DAA5] text-xs font-bold cursor-pointer"
+                        aria-label="複製預訂編號"
+                      >
+                        {isCopied ? (
+                          <>
+                            <Check className="w-3 h-3" />
+                            已複製
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3 h-3" />
+                            複製
+                          </>
+                        )}
+                      </button>
+                    </div>
                   )}
                   {booking.booking_time && (
                     <p>
@@ -314,7 +372,7 @@ export function BookingVouchers({
                   {booking.location && (
                     <p className="flex items-center gap-1">
                       <MapPin className="w-3.5 h-3.5 shrink-0" />
-                      {booking.location}
+                      <span>{booking.location}</span>
                     </p>
                   )}
                 </div>
@@ -342,17 +400,22 @@ export function BookingVouchers({
 
       {/* 憑證詳情與檔案預覽 Modal */}
       {activePreview && (
-        <div className="fixed inset-0 z-50 bg-[#3E3A39]/45 flex items-center justify-center p-4">
-          <div className="ehon-card w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xl font-bold">{activePreview.title}</h3>
+        <div
+          className="fixed inset-0 z-50 bg-[#3E3A39]/45 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={closePreview}
+        >
+          <div
+            className="ehon-sheet w-full max-w-lg px-5 pt-5 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1.5 rounded-full bg-[#3E3A39]/25 mx-auto sm:hidden" />
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xl font-bold leading-snug">{activePreview.title}</h3>
               <button
                 type="button"
-                onClick={() => {
-                  setPreviewBooking(null)
-                  onClearHighlight()
-                }}
-                className="p-1.5 rounded-xl border-2 border-[#3E3A39] hover:bg-[#F2A497] cursor-pointer"
+                onClick={closePreview}
+                className="p-2 rounded-xl border-2 border-[#3E3A39] hover:bg-[#F2A497] cursor-pointer shrink-0"
+                aria-label="關閉預覽"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -367,10 +430,31 @@ export function BookingVouchers({
                 <strong>預訂狀態：</strong>
                 {STATUS_META[activePreview.status ?? 'confirmed'].label}
               </p>
-              <p>
+              <div className="flex items-center gap-2 flex-wrap">
                 <strong>預訂編號：</strong>
-                {activePreview.reference_code || '無'}
-              </p>
+                <span>{activePreview.reference_code || '無'}</span>
+                {activePreview.reference_code && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCopyCode(`preview-${activePreview.id}`, activePreview.reference_code)
+                    }
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border-2 border-[#3E3A39] bg-[#F6D27A] text-xs font-bold cursor-pointer"
+                  >
+                    {copiedId === `preview-${activePreview.id}` ? (
+                      <>
+                        <Check className="w-3 h-3" />
+                        已複製
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        複製編號
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
               <p>
                 <strong>時間：</strong>
                 {activePreview.booking_time || '未指定'}
@@ -406,7 +490,8 @@ export function BookingVouchers({
             ) : (
               activePreview.file_name && (
                 <div className="p-4 rounded-2xl border-2 border-dashed border-[#3E3A39] text-sm text-center">
-                  已記錄附件檔名：<strong>{activePreview.file_name}</strong>（上傳新檔案即可即時預覽）
+                  已記錄附件檔名：<strong>{activePreview.file_name}</strong>
+                  （上傳新檔案即可即時預覽）
                 </div>
               )
             )}
@@ -416,8 +501,15 @@ export function BookingVouchers({
 
       {/* 新增 / 編輯憑證 Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#3E3A39]/45 flex items-center justify-center p-4">
-          <div className="ehon-card w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div
+          className="fixed inset-0 z-50 bg-[#3E3A39]/45 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => setModalOpen(false)}
+        >
+          <div
+            className="ehon-sheet w-full max-w-lg px-5 pt-5 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1.5 rounded-full bg-[#3E3A39]/25 mx-auto sm:hidden" />
             <div className="flex items-center justify-between">
               <h3 className="text-xl font-bold">
                 {editingBooking ? '編輯預訂憑證' : '新增預訂憑證'}
@@ -425,14 +517,15 @@ export function BookingVouchers({
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-xl border-2 border-[#3E3A39] hover:bg-[#F2A497] cursor-pointer"
+                className="p-2 rounded-xl border-2 border-[#3E3A39] hover:bg-[#F2A497] cursor-pointer"
+                aria-label="關閉視窗"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-3.5">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-bold mb-1">憑證分類</label>
                   <select
@@ -463,7 +556,7 @@ export function BookingVouchers({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-bold mb-1">憑證名稱</label>
                   <input
@@ -487,7 +580,7 @@ export function BookingVouchers({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-bold mb-1">時間</label>
                   <input
@@ -543,14 +636,14 @@ export function BookingVouchers({
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="ehon-btn px-4 py-2 bg-[#FFFCF6] font-bold"
+                  className="ehon-btn px-4 py-2.5 bg-[#FFFCF6] font-bold"
                 >
                   取消
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="ehon-btn px-5 py-2 bg-[#F6D27A] font-bold"
+                  className="ehon-btn px-5 py-2.5 bg-[#F6D27A] font-bold"
                 >
                   {saving ? '儲存中...' : '儲存憑證'}
                 </button>
