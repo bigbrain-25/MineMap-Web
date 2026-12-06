@@ -41,7 +41,7 @@ const CATEGORY_META: Record<BookingCategory, { label: string; color: string }> =
   hotel: { label: '飯店住宿', color: '#F2A497' },
   car: { label: '租車', color: '#F6D27A' },
   ticket: { label: '門票 / 車票', color: '#B9DAA5' },
-  other: { label: '其他憑證', color: '#FFFCF6' },
+  other: { label: '其他憑證', color: '#EDE4D7' },
 }
 
 const STATUS_META: Record<BookingStatus, { label: string; color: string }> = {
@@ -232,7 +232,7 @@ export function BookingVouchers({
             <TicketStampIllustration className="w-11 h-11 sm:w-12 sm:h-12 shrink-0" />
             <div>
               <h2 className="text-lg sm:text-xl font-bold">{trip.title} — 預訂憑證夾</h2>
-              <p className="text-xs sm:text-sm text-[#3E3A39]/80">
+              <p className="text-xs sm:text-sm text-[var(--ehon-ink-muted)]">
                 集中整理機票、住宿、租車與門票編號、預訂狀態及截圖檔案。
               </p>
             </div>
@@ -241,7 +241,7 @@ export function BookingVouchers({
           <button
             type="button"
             onClick={openCreateModal}
-            className="ehon-btn px-4 py-2.5 bg-[#B9DAA5] font-bold flex items-center justify-center gap-2 shrink-0"
+            className="ehon-btn px-4 py-2.5 bg-[#B9DAA5] text-[var(--ehon-pill-ink)] font-bold flex items-center justify-center gap-2 shrink-0"
           >
             <Plus className="w-4 h-4 stroke-[3]" />
             新增憑證
@@ -253,8 +253,10 @@ export function BookingVouchers({
             <button
               type="button"
               onClick={() => setFilter('all')}
-              className={`px-3.5 py-1.5 rounded-full border-2 border-[#3E3A39] text-xs font-bold whitespace-nowrap cursor-pointer shrink-0 ${
-                filter === 'all' ? 'bg-[#3E3A39] text-[#FFFCF6]' : 'bg-[#FFFCF6]'
+              className={`px-3.5 py-1.5 rounded-full border-2 border-[var(--ehon-border)] text-xs font-bold whitespace-nowrap cursor-pointer shrink-0 ${
+                filter === 'all'
+                  ? 'bg-[var(--ehon-ink)] text-[var(--ehon-bg)]'
+                  : 'bg-[var(--ehon-bg)] text-[var(--ehon-ink)]'
               }`}
             >
               全部 ({bookings.length})
@@ -264,8 +266,8 @@ export function BookingVouchers({
                 key={cat}
                 type="button"
                 onClick={() => setFilter(cat)}
-                className={`px-3.5 py-1.5 rounded-full border-2 border-[#3E3A39] text-xs font-bold whitespace-nowrap cursor-pointer shrink-0 ${
-                  filter === cat ? 'ring-2 ring-[#3E3A39]' : 'opacity-80'
+                className={`px-3.5 py-1.5 rounded-full border-2 border-[var(--ehon-border)] text-xs font-bold text-[var(--ehon-pill-ink)] whitespace-nowrap cursor-pointer shrink-0 ${
+                  filter === cat ? 'ring-2 ring-[var(--ehon-ink)]' : 'opacity-85'
                 }`}
                 style={{ backgroundColor: CATEGORY_META[cat].color }}
               >
@@ -279,7 +281,7 @@ export function BookingVouchers({
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as 'all' | BookingStatus)}
-              className="px-3 py-1.5 rounded-full border-2 border-[#3E3A39] bg-[#FFFCF6] text-xs font-bold cursor-pointer"
+              className="px-3 py-1.5 rounded-full border-2 border-[var(--ehon-border)] bg-[var(--ehon-bg)] text-[var(--ehon-ink)] text-xs font-bold cursor-pointer"
             >
               <option value="all">全部狀態</option>
               {(Object.keys(STATUS_META) as BookingStatus[]).map((st) => (
@@ -305,19 +307,19 @@ export function BookingVouchers({
             const isCopied = copiedId === booking.id
 
             return (
-              <article key={booking.id} className="ehon-card-sm p-4 space-y-3 bg-[#FFFCF6]">
+              <article key={booking.id} className="ehon-card-sm p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span
-                        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] text-xs font-bold"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border-2 border-[var(--ehon-border)] text-xs font-bold text-[var(--ehon-pill-ink)]"
                         style={{ backgroundColor: meta.color }}
                       >
                         <CategoryIcon category={booking.category} />
                         {meta.label}
                       </span>
                       <span
-                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] text-xs font-bold"
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border-2 border-[var(--ehon-border)] text-xs font-bold text-[var(--ehon-pill-ink)]"
                         style={{ backgroundColor: statusMeta.color }}
                       >
                         <StatusIcon status={currentStatus} />
@@ -331,7 +333,7 @@ export function BookingVouchers({
                     <button
                       type="button"
                       onClick={() => setPreviewBooking(booking)}
-                      className="p-2.5 rounded-xl border-2 border-[#3E3A39] bg-[#A8D3E6] hover:bg-[#F6D27A] cursor-pointer"
+                      className="p-2.5 rounded-xl border-2 border-[var(--ehon-border)] bg-[#A8D3E6] text-[var(--ehon-pill-ink)] hover:bg-[#F6D27A] cursor-pointer"
                       aria-label="查看憑證詳情"
                     >
                       <Eye className="w-4 h-4" />
@@ -339,7 +341,7 @@ export function BookingVouchers({
                     <button
                       type="button"
                       onClick={() => openEditModal(booking)}
-                      className="p-2.5 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F6D27A] cursor-pointer"
+                      className="p-2.5 rounded-xl border-2 border-[var(--ehon-border)] bg-[var(--ehon-bg)] text-[var(--ehon-ink)] hover:bg-[#F6D27A] hover:text-[var(--ehon-pill-ink)] cursor-pointer"
                       aria-label="編輯憑證"
                     >
                       <Pencil className="w-4 h-4" />
@@ -347,7 +349,7 @@ export function BookingVouchers({
                     <button
                       type="button"
                       onClick={() => handleConfirmDelete(booking)}
-                      className="p-2.5 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F2A497] cursor-pointer"
+                      className="p-2.5 rounded-xl border-2 border-[var(--ehon-border)] bg-[var(--ehon-bg)] text-[var(--ehon-ink)] hover:bg-[#F2A497] hover:text-[var(--ehon-pill-ink)] cursor-pointer"
                       aria-label="刪除憑證"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -355,17 +357,17 @@ export function BookingVouchers({
                   </div>
                 </div>
 
-                <div className="text-sm space-y-1.5 text-[#3E3A39]/85">
+                <div className="text-sm space-y-1.5 text-[var(--ehon-ink-muted)]">
                   {booking.reference_code && (
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-bold">預訂編號：</span>
-                      <code className="px-2 py-0.5 rounded bg-[#F6D27A]/50 border border-[#3E3A39] text-xs font-bold">
+                      <span className="font-bold text-[var(--ehon-ink)]">預訂編號：</span>
+                      <code className="px-2 py-0.5 rounded bg-[#F6D27A] text-[var(--ehon-pill-ink)] border border-[var(--ehon-border)] text-xs font-bold">
                         {booking.reference_code}
                       </code>
                       <button
                         type="button"
                         onClick={() => void handleCopyCode(booking.id, booking.reference_code)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#B9DAA5] text-xs font-bold cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border-2 border-[var(--ehon-border)] bg-[var(--ehon-bg)] text-[var(--ehon-ink)] hover:bg-[#B9DAA5] hover:text-[var(--ehon-pill-ink)] text-xs font-bold cursor-pointer"
                         aria-label="複製預訂編號"
                       >
                         {isCopied ? (
@@ -384,7 +386,7 @@ export function BookingVouchers({
                   )}
                   {booking.booking_time && (
                     <p>
-                      <span className="font-bold">時間：</span>
+                      <span className="font-bold text-[var(--ehon-ink)]">時間：</span>
                       {booking.booking_time}
                     </p>
                   )}
@@ -400,7 +402,7 @@ export function BookingVouchers({
                         href={normalizeBookingUrl(booking.booking_url)!}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-[#3E3A39] bg-[#A8D3E6] hover:bg-[#F6D27A] text-xs font-bold text-[#3E3A39]"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-[var(--ehon-border)] bg-[#A8D3E6] hover:bg-[#F6D27A] text-xs font-bold text-[var(--ehon-pill-ink)]"
                       >
                         <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                         開啟憑證連結
@@ -410,7 +412,7 @@ export function BookingVouchers({
                 </div>
 
                 {booking.file_name && (
-                  <div className="pt-2 border-t-2 border-dashed border-[#3E3A39]/30 flex items-center justify-between text-xs font-bold">
+                  <div className="pt-2 border-t-2 border-dashed border-[var(--ehon-border)]/45 flex items-center justify-between text-xs font-bold">
                     <span className="inline-flex items-center gap-1.5 truncate">
                       <FileText className="w-3.5 h-3.5 shrink-0" />
                       {booking.file_name}
@@ -433,27 +435,27 @@ export function BookingVouchers({
       {/* 憑證詳情與檔案預覽 Modal */}
       {activePreview && (
         <div
-          className="fixed inset-0 z-50 bg-[#3E3A39]/45 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-[var(--ehon-backdrop)] flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={closePreview}
         >
           <div
             className="ehon-sheet w-full max-w-lg px-5 pt-5 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-10 h-1.5 rounded-full bg-[#3E3A39]/25 mx-auto sm:hidden" />
+            <div className="w-10 h-1.5 rounded-full bg-[var(--ehon-border)]/50 mx-auto sm:hidden" />
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xl font-bold leading-snug">{activePreview.title}</h3>
               <button
                 type="button"
                 onClick={closePreview}
-                className="p-2 rounded-xl border-2 border-[#3E3A39] hover:bg-[#F2A497] cursor-pointer shrink-0"
+                className="p-2 rounded-xl border-2 border-[var(--ehon-border)] hover:bg-[#F2A497] hover:text-[var(--ehon-pill-ink)] cursor-pointer shrink-0"
                 aria-label="關閉預覽"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="ehon-card-sm p-4 space-y-2 text-sm bg-[#FFFCF6]">
+            <div className="ehon-card-sm p-4 space-y-2 text-sm bg-[var(--ehon-bg)]">
               <p>
                 <strong>分類：</strong>
                 {CATEGORY_META[activePreview.category].label}
@@ -471,7 +473,7 @@ export function BookingVouchers({
                     onClick={() =>
                       void handleCopyCode(`preview-${activePreview.id}`, activePreview.reference_code)
                     }
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border-2 border-[#3E3A39] bg-[#F6D27A] text-xs font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border-2 border-[var(--ehon-border)] bg-[#F6D27A] text-[var(--ehon-pill-ink)] text-xs font-bold cursor-pointer"
                   >
                     {copiedId === `preview-${activePreview.id}` ? (
                       <>
@@ -502,7 +504,7 @@ export function BookingVouchers({
                     href={normalizeBookingUrl(activePreview.booking_url)!}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-[#3E3A39] bg-[#A8D3E6] hover:bg-[#F6D27A] text-xs font-bold text-[#3E3A39]"
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-[var(--ehon-border)] bg-[#A8D3E6] hover:bg-[#F6D27A] text-xs font-bold text-[var(--ehon-pill-ink)]"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     直接訪問連結
@@ -518,7 +520,7 @@ export function BookingVouchers({
             </div>
 
             {activePreview.preview_url ? (
-              <div className="border-[3px] border-[#3E3A39] rounded-2xl overflow-hidden bg-white p-2">
+              <div className="border-[3px] border-[var(--ehon-border)] rounded-2xl overflow-hidden bg-white p-2">
                 {activePreview.file_name?.toLowerCase().endsWith('.pdf') ? (
                   <iframe
                     src={activePreview.preview_url}
@@ -535,7 +537,7 @@ export function BookingVouchers({
               </div>
             ) : (
               activePreview.file_name && (
-                <div className="p-4 rounded-2xl border-2 border-dashed border-[#3E3A39] text-sm text-center">
+                <div className="p-4 rounded-2xl border-2 border-dashed border-[var(--ehon-border)] text-sm text-center">
                   已記錄附件檔名：<strong>{activePreview.file_name}</strong>
                   （上傳新檔案即可即時預覽）
                 </div>
@@ -548,14 +550,14 @@ export function BookingVouchers({
       {/* 新增 / 編輯憑證 Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#3E3A39]/45 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-[var(--ehon-backdrop)] flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setModalOpen(false)}
         >
           <div
             className="ehon-sheet w-full max-w-lg px-5 pt-5 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-10 h-1.5 rounded-full bg-[#3E3A39]/25 mx-auto sm:hidden" />
+            <div className="w-10 h-1.5 rounded-full bg-[var(--ehon-border)]/50 mx-auto sm:hidden" />
             <div className="flex items-center justify-between">
               <h3 className="text-xl font-bold">
                 {editingBooking ? '編輯預訂憑證' : '新增預訂憑證'}
@@ -563,7 +565,7 @@ export function BookingVouchers({
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-2 rounded-xl border-2 border-[#3E3A39] hover:bg-[#F2A497] cursor-pointer"
+                className="p-2 rounded-xl border-2 border-[var(--ehon-border)] hover:bg-[#F2A497] hover:text-[var(--ehon-pill-ink)] cursor-pointer"
                 aria-label="關閉視窗"
               >
                 <X className="w-5 h-5" />
@@ -652,7 +654,7 @@ export function BookingVouchers({
               <div>
                 <label className="block text-sm font-bold mb-1">憑證網址 / 訂位連結 (選填)</label>
                 <div className="relative">
-                  <Link2 className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#3E3A39]/60 pointer-events-none" />
+                  <Link2 className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ehon-ink-muted)] pointer-events-none" />
                   <input
                     type="text"
                     inputMode="url"
@@ -697,14 +699,14 @@ export function BookingVouchers({
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="ehon-btn px-4 py-2.5 bg-[#FFFCF6] font-bold"
+                  className="ehon-btn px-4 py-2.5 bg-[var(--ehon-bg)] text-[var(--ehon-ink)] font-bold"
                 >
                   取消
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="ehon-btn px-5 py-2.5 bg-[#F6D27A] font-bold"
+                  className="ehon-btn px-5 py-2.5 bg-[#F6D27A] text-[var(--ehon-pill-ink)] font-bold"
                 >
                   {saving ? '儲存中...' : '儲存憑證'}
                 </button>

@@ -467,11 +467,11 @@ export function TripTimeline({
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] bg-[#F6D27A]">
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[var(--ehon-border)] bg-[#F6D27A] text-[var(--ehon-pill-ink)]">
                 {trip.country_flag} {trip.destination}
               </span>
               {isViewingToday && (
-                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] bg-[#B9DAA5] inline-flex items-center gap-1">
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[var(--ehon-border)] bg-[#B9DAA5] text-[var(--ehon-pill-ink)] inline-flex items-center gap-1">
                   <CalendarCheck className="w-3.5 h-3.5" />
                   今天行程（Day {todayDay}）
                 </span>
@@ -488,7 +488,7 @@ export function TripTimeline({
                   setActiveDay(todayDay)
                   setFocusedItemId(null)
                 }}
-                className="ehon-btn px-3.5 py-2.5 bg-[#F6D27A] text-sm font-bold flex items-center justify-center gap-1.5"
+                className="ehon-btn px-3.5 py-2.5 bg-[#F6D27A] text-[var(--ehon-pill-ink)] text-sm font-bold flex items-center justify-center gap-1.5"
               >
                 <CalendarCheck className="w-4 h-4" />
                 回到今天 (Day {todayDay})
@@ -497,7 +497,7 @@ export function TripTimeline({
             <button
               type="button"
               onClick={openCreateModal}
-              className="ehon-btn px-4 py-2.5 bg-[#B9DAA5] font-bold flex items-center justify-center gap-2 shrink-0"
+              className="ehon-btn px-4 py-2.5 bg-[#B9DAA5] text-[var(--ehon-pill-ink)] font-bold flex items-center justify-center gap-2 shrink-0"
             >
               <Plus className="w-4 h-4 stroke-[3]" />
               新增 Day {safeDay} 行程
@@ -521,18 +521,18 @@ export function TripTimeline({
                   setActiveDay(day)
                   setFocusedItemId(null)
                 }}
-                className={`px-3.5 py-1.5 rounded-2xl border-[3px] border-[#3E3A39] text-sm font-bold whitespace-nowrap cursor-pointer transition-colors shrink-0 flex items-center gap-1.5 ${
+                className={`px-3.5 py-1.5 rounded-2xl border-[3px] border-[var(--ehon-border)] text-sm font-bold whitespace-nowrap cursor-pointer transition-colors shrink-0 flex items-center gap-1.5 ${
                   active
-                    ? 'bg-[#F2A497] shadow-[2px_2px_0px_#3E3A39]'
+                    ? 'bg-[#F2A497] text-[var(--ehon-pill-ink)] shadow-[2px_2px_0px_var(--ehon-shadow)]'
                     : isToday
-                      ? 'bg-[#B9DAA5]/70 hover:bg-[#B9DAA5]'
-                      : 'bg-[#FFFCF6] hover:bg-[#F6D27A]/40'
+                      ? 'bg-[#B9DAA5]/85 text-[var(--ehon-pill-ink)] hover:bg-[#B9DAA5]'
+                      : 'bg-[var(--ehon-bg)] text-[var(--ehon-ink)] hover:bg-[#F6D27A]/35'
                 }`}
               >
                 <span>Day {day}</span>
                 {dateLabel && <span className="text-xs opacity-80 font-medium">{dateLabel}</span>}
                 {isToday && (
-                  <span className="text-[11px] px-1.5 py-0.2 rounded-full border-[1.5px] border-[#3E3A39] bg-[#FFFCF6]">
+                  <span className="text-[11px] px-1.5 py-0.2 rounded-full border-[1.5px] border-[var(--ehon-border)] bg-[var(--ehon-surface)] text-[var(--ehon-ink)]">
                     今天
                   </span>
                 )}
@@ -547,7 +547,9 @@ export function TripTimeline({
             type="button"
             onClick={() => setMobileView('list')}
             className={`ehon-btn py-2 px-3 text-sm font-bold flex items-center justify-center gap-1.5 ${
-              mobileView === 'list' ? 'bg-[#F6D27A]' : 'bg-[#FFFCF6]'
+              mobileView === 'list'
+                ? 'bg-[#F6D27A] text-[var(--ehon-pill-ink)]'
+                : 'bg-[var(--ehon-bg)] text-[var(--ehon-ink)]'
             }`}
           >
             <List className="w-4 h-4" />
@@ -557,7 +559,9 @@ export function TripTimeline({
             type="button"
             onClick={() => setMobileView('map')}
             className={`ehon-btn py-2 px-3 text-sm font-bold flex items-center justify-center gap-1.5 ${
-              mobileView === 'map' ? 'bg-[#A8D3E6]' : 'bg-[#FFFCF6]'
+              mobileView === 'map'
+                ? 'bg-[#A8D3E6] text-[var(--ehon-pill-ink)]'
+                : 'bg-[var(--ehon-bg)] text-[var(--ehon-ink)]'
             }`}
           >
             <MapIcon className="w-4 h-4" />
@@ -576,7 +580,7 @@ export function TripTimeline({
           {dayItems.length === 0 ? (
             <div className="ehon-card p-8 text-center space-y-2">
               <p className="font-bold">Day {safeDay} 尚未安排行程</p>
-              <p className="text-sm text-[#3E3A39]/75">
+              <p className="text-sm text-[var(--ehon-ink-muted)]">
                 點擊上方「新增 Day {safeDay} 行程」開始排程！
               </p>
             </div>
@@ -601,18 +605,18 @@ export function TripTimeline({
                     onClick={() => setFocusedItemId(item.id)}
                     className={`ehon-card-sm p-3.5 sm:p-4 cursor-pointer transition-transform ${
                       isFocused
-                        ? 'bg-[#F6D27A]/35 -translate-y-0.5'
+                        ? 'bg-[#F6D27A]/25 -translate-y-0.5'
                         : isCurrentNow
-                          ? 'bg-[#B9DAA5]/25 ring-2 ring-[#3E3A39]'
+                          ? 'bg-[#B9DAA5]/20 ring-2 ring-[var(--ehon-border)]'
                           : isNextUp
-                            ? 'bg-[#F6D27A]/20'
-                            : 'bg-[#FFFCF6]'
+                            ? 'bg-[#F6D27A]/15'
+                            : ''
                     } ${isPast ? 'opacity-75' : ''}`}
                   >
                     <div className="flex items-start justify-between gap-2.5">
                       <div className="flex items-start gap-3 min-w-0">
                         <span
-                          className={`w-8 h-8 rounded-full border-[3px] border-[#3E3A39] font-bold text-sm flex items-center justify-center shrink-0 mt-0.5 ${
+                          className={`w-8 h-8 rounded-full border-[3px] border-[var(--ehon-border)] text-[var(--ehon-pill-ink)] font-bold text-sm flex items-center justify-center shrink-0 mt-0.5 ${
                             isCurrentNow
                               ? 'bg-[#B9DAA5]'
                               : isNextUp
@@ -624,32 +628,32 @@ export function TripTimeline({
                         </span>
                         <div className="space-y-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] bg-[#A8D3E6]">
+                            <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[var(--ehon-border)] bg-[#A8D3E6] text-[var(--ehon-pill-ink)]">
                               <Clock className="w-3 h-3" />
                               {item.start_time}
                             </span>
-                            <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] bg-[#FFFCF6]">
+                            <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[var(--ehon-border)] bg-[var(--ehon-bg)] text-[var(--ehon-ink)]">
                               <TransportIcon mode={item.transport_mode} />
                               {TRANSPORT_OPTIONS.find((t) => t.value === item.transport_mode)?.label}
                             </span>
                             {isCurrentNow && (
-                              <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] bg-[#B9DAA5]">
+                              <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[var(--ehon-border)] bg-[#B9DAA5] text-[var(--ehon-pill-ink)]">
                                 進行中
                               </span>
                             )}
                             {isNextUp && (
-                              <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] bg-[#F2A497]">
+                              <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[var(--ehon-border)] bg-[#F2A497] text-[var(--ehon-pill-ink)]">
                                 下一站 · {formatCountdown(todayTimeStatus.nextDiffMin)}
                               </span>
                             )}
                           </div>
                           <h3 className="text-base font-bold leading-snug">{item.place_name}</h3>
-                          {item.notes && <p className="text-sm text-[#3E3A39]/80">{item.notes}</p>}
+                          {item.notes && <p className="text-sm text-[var(--ehon-ink-muted)]">{item.notes}</p>}
 
                           <div className="flex flex-wrap items-center gap-2 pt-1">
                             {hasCoords && (
                               <>
-                                <span className="hidden lg:inline-flex items-center gap-1 text-xs text-[#3E3A39]/75 font-medium">
+                                <span className="hidden lg:inline-flex items-center gap-1 text-xs text-[var(--ehon-ink-muted)] font-medium">
                                   <MapPin className="w-3.5 h-3.5" />
                                   {item.latitude!.toFixed(3)}, {item.longitude!.toFixed(3)}
                                 </span>
@@ -660,7 +664,7 @@ export function TripTimeline({
                                     setFocusedItemId(item.id)
                                     setMobileView('map')
                                   }}
-                                  className="lg:hidden inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[#3E3A39] bg-[#A8D3E6] cursor-pointer"
+                                  className="lg:hidden inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[var(--ehon-border)] bg-[#A8D3E6] text-[var(--ehon-pill-ink)] cursor-pointer"
                                 >
                                   <MapPin className="w-3.5 h-3.5" />
                                   地圖定位
@@ -677,7 +681,7 @@ export function TripTimeline({
                                       target="_blank"
                                       rel="noopener noreferrer"
                                       onClick={(e) => e.stopPropagation()}
-                                      className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[#3E3A39] bg-[#B9DAA5] hover:bg-[#F6D27A] text-[#3E3A39]"
+                                      className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[var(--ehon-border)] bg-[#B9DAA5] hover:bg-[#F6D27A] text-[var(--ehon-pill-ink)]"
                                     >
                                       <Ticket className="w-3.5 h-3.5 shrink-0" />
                                       <span>憑證：{linkedBooking.title}</span>
@@ -689,7 +693,7 @@ export function TripTimeline({
                                         e.stopPropagation()
                                         setViewingBookingId(linkedBooking.id)
                                       }}
-                                      className="p-1 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F6D27A] cursor-pointer"
+                                      className="p-1 rounded-xl border-2 border-[var(--ehon-border)] bg-[var(--ehon-bg)] text-[var(--ehon-ink)] hover:bg-[#F6D27A] hover:text-[var(--ehon-pill-ink)] cursor-pointer"
                                       aria-label="查看或修改憑證詳情"
                                       title="查看或修改憑證詳情"
                                     >
@@ -705,7 +709,7 @@ export function TripTimeline({
                                     e.stopPropagation()
                                     setViewingBookingId(linkedBooking.id)
                                   }}
-                                  className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[#3E3A39] bg-[#B9DAA5] hover:bg-[#F6D27A] cursor-pointer"
+                                  className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[var(--ehon-border)] bg-[#B9DAA5] hover:bg-[#F6D27A] text-[var(--ehon-pill-ink)] cursor-pointer"
                                 >
                                   <Ticket className="w-3.5 h-3.5" />
                                   憑證：{linkedBooking.title}
@@ -723,7 +727,7 @@ export function TripTimeline({
                         <button
                           type="button"
                           onClick={() => openDuplicateModal(item)}
-                          className="p-2.5 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#A8D3E6] cursor-pointer"
+                          className="p-2.5 rounded-xl border-2 border-[var(--ehon-border)] bg-[var(--ehon-bg)] text-[var(--ehon-ink)] hover:bg-[#A8D3E6] hover:text-[var(--ehon-pill-ink)] cursor-pointer"
                           aria-label="複製行程"
                           title="複製行程到同日或其他 Day"
                         >
@@ -732,7 +736,7 @@ export function TripTimeline({
                         <button
                           type="button"
                           onClick={() => openEditModal(item)}
-                          className="p-2.5 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F6D27A] cursor-pointer"
+                          className="p-2.5 rounded-xl border-2 border-[var(--ehon-border)] bg-[var(--ehon-bg)] text-[var(--ehon-ink)] hover:bg-[#F6D27A] hover:text-[var(--ehon-pill-ink)] cursor-pointer"
                           aria-label="編輯行程"
                           title="編輯行程"
                         >
@@ -741,7 +745,7 @@ export function TripTimeline({
                         <button
                           type="button"
                           onClick={() => handleConfirmDelete(item)}
-                          className="p-2.5 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F2A497] cursor-pointer"
+                          className="p-2.5 rounded-xl border-2 border-[var(--ehon-border)] bg-[var(--ehon-bg)] text-[var(--ehon-ink)] hover:bg-[#F2A497] hover:text-[var(--ehon-pill-ink)] cursor-pointer"
                           aria-label="刪除行程"
                           title="刪除行程"
                         >
@@ -754,7 +758,7 @@ export function TripTimeline({
                   {/* 行程與行程之間的交通時間預計連接列 */}
                   {transit && (
                     <div className="pl-4 sm:pl-6 pr-1 sm:pr-2 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-full border-2 border-dashed border-[#3E3A39] bg-[#FFFCF6]">
+                      <div className="flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-full border-2 border-dashed border-[var(--ehon-border)] bg-[var(--ehon-surface)] text-[var(--ehon-ink)]">
                         <ArrowDown className="w-3.5 h-3.5 shrink-0" />
                         <TransportIcon mode={transit.mode} />
                         <span>{transit.summary}</span>
@@ -764,7 +768,7 @@ export function TripTimeline({
                           href={transit.mapsUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl border-2 border-[#3E3A39] bg-[#A8D3E6] hover:bg-[#F6D27A]"
+                          className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-xl border-2 border-[var(--ehon-border)] bg-[#A8D3E6] hover:bg-[#F6D27A] text-[var(--ehon-pill-ink)]"
                         >
                           <Navigation className="w-3 h-3" />
                           路線導航
@@ -793,14 +797,14 @@ export function TripTimeline({
 
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#3E3A39]/45 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-[var(--ehon-backdrop)] flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setModalOpen(false)}
         >
           <div
             className="ehon-sheet w-full max-w-lg px-5 pt-5 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-10 h-1.5 rounded-full bg-[#3E3A39]/25 mx-auto sm:hidden" />
+            <div className="w-10 h-1.5 rounded-full bg-[var(--ehon-border)]/50 mx-auto sm:hidden" />
             <div className="flex items-center justify-between">
               <h3 className="text-xl font-bold">
                 {modalMode === 'edit'
@@ -812,7 +816,7 @@ export function TripTimeline({
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-2 rounded-xl border-2 border-[#3E3A39] hover:bg-[#F2A497] cursor-pointer"
+                className="p-2 rounded-xl border-2 border-[var(--ehon-border)] hover:bg-[#F2A497] hover:text-[var(--ehon-pill-ink)] cursor-pointer"
                 aria-label="關閉視窗"
               >
                 <X className="w-5 h-5" />
@@ -912,7 +916,7 @@ export function TripTimeline({
                     type="button"
                     onClick={handleGeocode}
                     disabled={geocoding || !placeName.trim()}
-                    className="ehon-btn px-3 bg-[#A8D3E6] text-xs font-bold flex items-center gap-1 shrink-0"
+                    className="ehon-btn px-3 bg-[#A8D3E6] text-[var(--ehon-pill-ink)] text-xs font-bold flex items-center gap-1 shrink-0"
                     title="使用 Nominatim 免費查詢經緯度"
                   >
                     <Search className="w-3.5 h-3.5" />
@@ -977,14 +981,14 @@ export function TripTimeline({
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="ehon-btn px-4 py-2.5 bg-[#FFFCF6] font-bold"
+                  className="ehon-btn px-4 py-2.5 bg-[var(--ehon-bg)] text-[var(--ehon-ink)] font-bold"
                 >
                   取消
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="ehon-btn px-5 py-2.5 bg-[#F6D27A] font-bold"
+                  className="ehon-btn px-5 py-2.5 bg-[#F6D27A] text-[var(--ehon-pill-ink)] font-bold"
                 >
                   {saving ? '儲存中...' : modalMode === 'duplicate' ? '建立複製行程' : '儲存行程'}
                 </button>

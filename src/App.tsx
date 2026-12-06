@@ -1,10 +1,23 @@
-import { AlertTriangle, CalendarDays, Compass, Database, HardDrive, RefreshCw, Ticket, X } from 'lucide-react'
+import {
+  AlertTriangle,
+  CalendarDays,
+  Compass,
+  Database,
+  HardDrive,
+  Monitor,
+  Moon,
+  RefreshCw,
+  Sun,
+  Ticket,
+  X,
+} from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BookingVouchers } from './components/BookingVouchers'
 import { PaperPlaneIllustration } from './components/EhonIllustrations'
 import { TripsOverview } from './components/TripsOverview'
 import { TripTimeline } from './components/TripTimeline'
 import { DEMO_BOOKINGS, DEMO_ITINERARY, DEMO_TRIPS } from './data/demoData'
+import { useTheme } from './hooks/useTheme'
 import {
   checkApiHealth,
   createBooking,
@@ -48,6 +61,7 @@ function fileToDataUrl(file: File): Promise<string> {
 }
 
 function App() {
+  const { preference: themePreference, cycleTheme } = useTheme()
   const [activeTab, setActiveTab] = useState<TabKey>('overview')
   const [isD1Connected, setIsD1Connected] = useState(false)
   const [r2Enabled, setR2Enabled] = useState(false)
@@ -303,10 +317,13 @@ function App() {
     )
   }
 
+  const themeLabel =
+    themePreference === 'system' ? '跟隨系統' : themePreference === 'light' ? '淺色' : '暗色'
+
   return (
-    <div className="min-h-screen bg-[#FFFCF6] text-[#3E3A39] pb-28 md:pb-12">
+    <div className="min-h-screen bg-[var(--ehon-bg)] text-[var(--ehon-ink)] pb-28 md:pb-12">
       <header className="max-w-7xl mx-auto px-3 sm:px-5 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] md:pt-5 pb-2 md:pb-3">
-        <div className="ehon-card px-3.5 py-3 sm:px-6 sm:py-4 flex items-center justify-between gap-3 bg-[#FFFCF6]">
+        <div className="ehon-card px-3.5 py-3 sm:px-6 sm:py-4 flex items-center justify-between gap-2.5 sm:gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <PaperPlaneIllustration className="w-11 h-11 sm:w-14 sm:h-14 shrink-0" />
             <div className="min-w-0">
@@ -314,11 +331,11 @@ function App() {
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight truncate">
                   MineMap-Web
                 </h1>
-                <span className="hidden sm:inline-block text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] bg-[#B9DAA5]">
+                <span className="hidden sm:inline-block text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[var(--ehon-border)] bg-[#B9DAA5] text-[var(--ehon-pill-ink)]">
                   旅遊隨身助理
                 </span>
               </div>
-              <p className="text-xs sm:text-sm text-[#3E3A39]/75 mt-0.5 flex items-center gap-1.5 truncate">
+              <p className="text-xs sm:text-sm text-[var(--ehon-ink-muted)] mt-0.5 flex items-center gap-1.5 truncate">
                 {isD1Connected ? (
                   <>
                     <Database className="w-3.5 h-3.5 shrink-0" />
@@ -344,39 +361,65 @@ function App() {
             </div>
           </div>
 
-          {/* Mac / 桌面版頂部導覽分頁 */}
-          <nav aria-label="主導覽" className="hidden md:flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Mac / 桌面版頂部導覽分頁 */}
+            <nav aria-label="主導覽" className="hidden md:flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setActiveTab('overview')}
+                className={`ehon-btn px-3.5 py-2 text-sm font-bold flex items-center gap-1.5 ${
+                  activeTab === 'overview'
+                    ? 'bg-[#F6D27A] text-[var(--ehon-pill-ink)]'
+                    : 'bg-[var(--ehon-surface)] text-[var(--ehon-ink)]'
+                }`}
+              >
+                <Compass className="w-4 h-4" />
+                旅程總覽
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('timeline')}
+                className={`ehon-btn px-3.5 py-2 text-sm font-bold flex items-center gap-1.5 ${
+                  activeTab === 'timeline'
+                    ? 'bg-[#F2A497] text-[var(--ehon-pill-ink)]'
+                    : 'bg-[var(--ehon-surface)] text-[var(--ehon-ink)]'
+                }`}
+              >
+                <CalendarDays className="w-4 h-4" />
+                時間軸 & 地圖
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('vouchers')}
+                className={`ehon-btn px-3.5 py-2 text-sm font-bold flex items-center gap-1.5 ${
+                  activeTab === 'vouchers'
+                    ? 'bg-[#A8D3E6] text-[var(--ehon-pill-ink)]'
+                    : 'bg-[var(--ehon-surface)] text-[var(--ehon-ink)]'
+                }`}
+              >
+                <Ticket className="w-4 h-4" />
+                預訂憑證
+              </button>
+            </nav>
+
+            {/* 三段主題切換按鈕（跟隨系統 → 淺色 → 暗色） */}
             <button
               type="button"
-              onClick={() => setActiveTab('overview')}
-              className={`ehon-btn px-3.5 py-2 text-sm font-bold flex items-center gap-1.5 ${
-                activeTab === 'overview' ? 'bg-[#F6D27A]' : 'bg-[#FFFCF6]'
-              }`}
+              onClick={cycleTheme}
+              aria-label={`切換主題（目前：${themeLabel}）`}
+              title={`主題：${themeLabel}（點擊切換）`}
+              className="ehon-btn p-2 sm:px-3 sm:py-2 bg-[var(--ehon-surface)] text-[var(--ehon-ink)] hover:bg-[#F6D27A] hover:text-[var(--ehon-pill-ink)] flex items-center gap-1.5 shrink-0"
             >
-              <Compass className="w-4 h-4" />
-              旅程總覽
+              {themePreference === 'system' ? (
+                <Monitor className="w-4 h-4" />
+              ) : themePreference === 'light' ? (
+                <Sun className="w-4 h-4" />
+              ) : (
+                <Moon className="w-4 h-4" />
+              )}
+              <span className="hidden lg:inline text-xs font-bold">{themeLabel}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('timeline')}
-              className={`ehon-btn px-3.5 py-2 text-sm font-bold flex items-center gap-1.5 ${
-                activeTab === 'timeline' ? 'bg-[#F2A497]' : 'bg-[#FFFCF6]'
-              }`}
-            >
-              <CalendarDays className="w-4 h-4" />
-              時間軸 & 地圖
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('vouchers')}
-              className={`ehon-btn px-3.5 py-2 text-sm font-bold flex items-center gap-1.5 ${
-                activeTab === 'vouchers' ? 'bg-[#A8D3E6]' : 'bg-[#FFFCF6]'
-              }`}
-            >
-              <Ticket className="w-4 h-4" />
-              預訂憑證
-            </button>
-          </nav>
+          </div>
         </div>
       </header>
 
@@ -384,18 +427,20 @@ function App() {
         <div className="max-w-7xl mx-auto px-3 sm:px-5 mt-2">
           <div
             role="alert"
-            className="ehon-card px-3.5 py-2.5 sm:px-4 sm:py-3 bg-[#F2A497]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+            className="ehon-card px-3.5 py-2.5 sm:px-4 sm:py-3 bg-[#F2A497]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
           >
             <div className="flex items-start gap-2 min-w-0">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#3E3A39]" />
-              <p className="text-xs sm:text-sm font-bold text-[#3E3A39] break-words">{d1Error}</p>
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--ehon-ink)]" />
+              <p className="text-xs sm:text-sm font-bold text-[var(--ehon-ink)] break-words">
+                {d1Error}
+              </p>
             </div>
             <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
               <button
                 type="button"
                 disabled={isSyncingD1}
                 onClick={() => void syncFromD1()}
-                className="ehon-btn px-3 py-1.5 text-xs font-bold bg-[#F6D27A] flex items-center gap-1.5 disabled:opacity-60"
+                className="ehon-btn px-3 py-1.5 text-xs font-bold bg-[#F6D27A] text-[var(--ehon-pill-ink)] flex items-center gap-1.5 disabled:opacity-60"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isSyncingD1 ? 'animate-spin' : ''}`} />
                 {isSyncingD1 ? '同步中...' : '重新同步 D1'}
@@ -404,7 +449,7 @@ function App() {
                 type="button"
                 onClick={() => setD1Error(null)}
                 aria-label="關閉錯誤提示"
-                className="ehon-btn p-1.5 bg-[#FFFCF6]"
+                className="ehon-btn p-1.5 bg-[var(--ehon-surface)] text-[var(--ehon-ink)]"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -453,14 +498,16 @@ function App() {
       {/* iPhone / 行動端底部固定 Tab Bar（避開 Home Indicator 安全區） */}
       <nav
         aria-label="行動端主導覽"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 px-3 pt-2 pb-[calc(0.65rem+env(safe-area-inset-bottom,0px))] bg-[#FFFCF6]/95 backdrop-blur-sm border-t-[3px] border-[#3E3A39]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 px-3 pt-2 pb-[calc(0.65rem+env(safe-area-inset-bottom,0px))] bg-[var(--ehon-tabbar-bg)] backdrop-blur-sm border-t-[3px] border-[var(--ehon-border)]"
       >
         <div className="grid grid-cols-3 gap-2 max-w-md mx-auto">
           <button
             type="button"
             onClick={() => setActiveTab('overview')}
             className={`ehon-btn py-2 px-2 text-xs font-bold flex flex-col items-center justify-center gap-0.5 ${
-              activeTab === 'overview' ? 'bg-[#F6D27A]' : 'bg-[#FFFCF6]'
+              activeTab === 'overview'
+                ? 'bg-[#F6D27A] text-[var(--ehon-pill-ink)]'
+                : 'bg-[var(--ehon-surface)] text-[var(--ehon-ink)]'
             }`}
           >
             <Compass className="w-4 h-4" />
@@ -470,7 +517,9 @@ function App() {
             type="button"
             onClick={() => setActiveTab('timeline')}
             className={`ehon-btn py-2 px-2 text-xs font-bold flex flex-col items-center justify-center gap-0.5 ${
-              activeTab === 'timeline' ? 'bg-[#F2A497]' : 'bg-[#FFFCF6]'
+              activeTab === 'timeline'
+                ? 'bg-[#F2A497] text-[var(--ehon-pill-ink)]'
+                : 'bg-[var(--ehon-surface)] text-[var(--ehon-ink)]'
             }`}
           >
             <CalendarDays className="w-4 h-4" />
@@ -480,7 +529,9 @@ function App() {
             type="button"
             onClick={() => setActiveTab('vouchers')}
             className={`ehon-btn py-2 px-2 text-xs font-bold flex flex-col items-center justify-center gap-0.5 ${
-              activeTab === 'vouchers' ? 'bg-[#A8D3E6]' : 'bg-[#FFFCF6]'
+              activeTab === 'vouchers'
+                ? 'bg-[#A8D3E6] text-[var(--ehon-pill-ink)]'
+                : 'bg-[var(--ehon-surface)] text-[var(--ehon-ink)]'
             }`}
           >
             <Ticket className="w-4 h-4" />

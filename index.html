@@ -13,6 +13,24 @@
       href="https://fonts.googleapis.com/css2?family=Huninn&display=swap"
       rel="stylesheet"
     />
+    <script>
+      ;(function () {
+        try {
+          var pref = localStorage.getItem('minehub_theme_v1') || 'system'
+          var isDark =
+            pref === 'dark' ||
+            (pref !== 'light' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches)
+          var theme = isDark ? 'dark' : 'light'
+          document.documentElement.dataset.theme = theme
+          var meta = document.querySelector('meta[name="theme-color"]')
+          if (meta) meta.setAttribute('content', isDark ? '#1E1C1A' : '#FFFCF6')
+          var appleMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+          if (appleMeta) appleMeta.setAttribute('content', isDark ? 'black-translucent' : 'default')
+        } catch (e) {}
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

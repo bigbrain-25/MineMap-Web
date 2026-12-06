@@ -139,7 +139,7 @@ export function TripMap({ items, focusedItemId, onSelectItem }: TripMapProps) {
       })
 
       const popup = new Popup({ offset: 18 }).setHTML(
-        `<div style="font-family: Huninn, sans-serif; color: #3E3A39; padding: 2px 4px;">
+        `<div style="font-family: Huninn, sans-serif; color: var(--ehon-ink); padding: 2px 4px;">
           <strong>${item.start_time} ${item.place_name}</strong>
         </div>`,
       )
@@ -219,21 +219,21 @@ export function TripMap({ items, focusedItemId, onSelectItem }: TripMapProps) {
 
   return (
     <div className="ehon-card overflow-hidden">
-      <div className="px-4 py-2.5 border-b-[3px] border-[#3E3A39] bg-[#A8D3E6] flex items-center justify-between gap-2">
-        <span className="text-sm font-bold text-[#3E3A39] truncate">
+      <div className="px-4 py-2.5 border-b-[3px] border-[var(--ehon-border)] bg-[#A8D3E6] flex items-center justify-between gap-2">
+        <span className="text-sm font-bold text-[var(--ehon-pill-ink)] truncate">
           路線地圖（{geoItems.length} 個已定位景點）
         </span>
         <button
           type="button"
           onClick={handleToggleBaseMap}
-          className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#FFFCF6] border-2 border-[#3E3A39] hover:bg-[#F6D27A] cursor-pointer shrink-0"
+          className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[var(--ehon-surface)] text-[var(--ehon-ink)] border-2 border-[var(--ehon-border)] hover:bg-[#F6D27A] hover:text-[var(--ehon-pill-ink)] cursor-pointer shrink-0"
         >
           {useOsmFallback ? 'OSM 標準圖磚' : 'OpenFreeMap 圖磚'}
         </button>
       </div>
       <div
         ref={containerRef}
-        className="w-full h-[58dvh] min-h-[340px] lg:h-[calc(100vh-14rem)] lg:min-h-[420px] lg:max-h-[680px] bg-[#F5F0E6]"
+        className="w-full h-[58dvh] min-h-[340px] lg:h-[calc(100vh-14rem)] lg:min-h-[420px] lg:max-h-[680px] bg-[var(--ehon-bg)]"
       />
     </div>
   )

@@ -32,7 +32,7 @@ const CATEGORY_META: Record<BookingCategory, { label: string; color: string }> =
   hotel: { label: '飯店住宿', color: '#F2A497' },
   car: { label: '租車', color: '#F6D27A' },
   ticket: { label: '門票 / 車票', color: '#B9DAA5' },
-  other: { label: '其他憑證', color: '#FFFCF6' },
+  other: { label: '其他憑證', color: '#EDE4D7' },
 }
 
 const STATUS_META: Record<BookingStatus, { label: string; color: string }> = {
@@ -179,14 +179,14 @@ export function BookingDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#3E3A39]/45 flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-[var(--ehon-backdrop)] flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={handleClose}
     >
       <div
         className="ehon-sheet w-full max-w-lg px-5 pt-5 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="w-10 h-1.5 rounded-full bg-[#3E3A39]/25 mx-auto sm:hidden" />
+        <div className="w-10 h-1.5 rounded-full bg-[var(--ehon-border)]/50 mx-auto sm:hidden" />
 
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-xl font-bold leading-snug min-w-0 truncate">
@@ -197,7 +197,7 @@ export function BookingDetailModal({
               <button
                 type="button"
                 onClick={startEditing}
-                className="ehon-btn px-3 py-1.5 bg-[#F6D27A] text-xs font-bold flex items-center gap-1.5"
+                className="ehon-btn px-3 py-1.5 bg-[#F6D27A] text-[var(--ehon-pill-ink)] text-xs font-bold flex items-center gap-1.5"
               >
                 <Pencil className="w-3.5 h-3.5" />
                 編輯憑證
@@ -206,7 +206,7 @@ export function BookingDetailModal({
             <button
               type="button"
               onClick={handleClose}
-              className="p-2 rounded-xl border-2 border-[#3E3A39] hover:bg-[#F2A497] cursor-pointer"
+              className="p-2 rounded-xl border-2 border-[var(--ehon-border)] hover:bg-[#F2A497] hover:text-[var(--ehon-pill-ink)] cursor-pointer"
               aria-label="關閉憑證視窗"
             >
               <X className="w-5 h-5" />
@@ -216,17 +216,17 @@ export function BookingDetailModal({
 
         {!isEditing ? (
           <>
-            <div className="ehon-card-sm p-4 space-y-2.5 text-sm bg-[#FFFCF6]">
+            <div className="ehon-card-sm p-4 space-y-2.5 text-sm bg-[var(--ehon-bg)]">
               <div className="flex items-center gap-2 flex-wrap">
                 <span
-                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] text-xs font-bold"
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border-2 border-[var(--ehon-border)] text-xs font-bold text-[var(--ehon-pill-ink)]"
                   style={{ backgroundColor: categoryMeta.color }}
                 >
                   <CategoryIcon category={booking.category} />
                   {categoryMeta.label}
                 </span>
                 <span
-                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border-2 border-[#3E3A39] text-xs font-bold"
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border-2 border-[var(--ehon-border)] text-xs font-bold text-[var(--ehon-pill-ink)]"
                   style={{ backgroundColor: statusMeta.color }}
                 >
                   <StatusIcon status={currentStatus} />
@@ -241,7 +241,7 @@ export function BookingDetailModal({
                   <button
                     type="button"
                     onClick={() => void handleCopyCode()}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border-2 border-[#3E3A39] bg-[#F6D27A] text-xs font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border-2 border-[var(--ehon-border)] bg-[#F6D27A] text-[var(--ehon-pill-ink)] text-xs font-bold cursor-pointer"
                   >
                     {copied ? (
                       <>
@@ -274,7 +274,7 @@ export function BookingDetailModal({
                     href={safeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-[#3E3A39] bg-[#A8D3E6] hover:bg-[#F6D27A] text-xs font-bold text-[#3E3A39]"
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-[var(--ehon-border)] bg-[#A8D3E6] hover:bg-[#F6D27A] text-xs font-bold text-[var(--ehon-pill-ink)]"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     直接訪問連結
@@ -283,7 +283,7 @@ export function BookingDetailModal({
                   <button
                     type="button"
                     onClick={startEditing}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border-2 border-dashed border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F6D27A]/50 text-xs font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border-2 border-dashed border-[var(--ehon-border)] bg-[var(--ehon-surface)] text-[var(--ehon-ink)] hover:bg-[#F6D27A] hover:text-[var(--ehon-pill-ink)] text-xs font-bold cursor-pointer"
                   >
                     <Link2 className="w-3.5 h-3.5" />
                     尚未填寫（點此貼上連結）
@@ -300,7 +300,7 @@ export function BookingDetailModal({
             </div>
 
             {booking.preview_url ? (
-              <div className="border-[3px] border-[#3E3A39] rounded-2xl overflow-hidden bg-white p-2">
+              <div className="border-[3px] border-[var(--ehon-border)] rounded-2xl overflow-hidden bg-white p-2">
                 {booking.file_name?.toLowerCase().endsWith('.pdf') ? (
                   <iframe
                     src={booking.preview_url}
@@ -319,7 +319,7 @@ export function BookingDetailModal({
               <button
                 type="button"
                 onClick={startEditing}
-                className="w-full p-4 rounded-2xl border-2 border-dashed border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#A8D3E6]/25 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full p-4 rounded-2xl border-2 border-dashed border-[var(--ehon-border)] bg-[var(--ehon-bg)] text-[var(--ehon-ink)] hover:bg-[#A8D3E6]/25 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 {booking.file_name
@@ -410,7 +410,7 @@ export function BookingDetailModal({
             <div>
               <label className="block text-sm font-bold mb-1">憑證網址 / 訂位連結 (選填)</label>
               <div className="relative">
-                <Link2 className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#3E3A39]/60 pointer-events-none" />
+                <Link2 className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ehon-ink-muted)] pointer-events-none" />
                 <input
                   type="text"
                   inputMode="url"
@@ -455,14 +455,14 @@ export function BookingDetailModal({
               <button
                 type="button"
                 onClick={() => setIsEditing(false)}
-                className="ehon-btn px-4 py-2.5 bg-[#FFFCF6] font-bold"
+                className="ehon-btn px-4 py-2.5 bg-[var(--ehon-bg)] text-[var(--ehon-ink)] font-bold"
               >
                 返回詳情
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="ehon-btn px-5 py-2.5 bg-[#F6D27A] font-bold"
+                className="ehon-btn px-5 py-2.5 bg-[#F6D27A] text-[var(--ehon-pill-ink)] font-bold"
               >
                 {saving ? '儲存中...' : '儲存修改'}
               </button>
