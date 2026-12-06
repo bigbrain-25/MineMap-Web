@@ -3,6 +3,14 @@
   "name": "minemap-web",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-30",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "minemap.krkl.site",
+      "custom_domain": true
+    }
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

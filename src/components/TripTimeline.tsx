@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Booking, ItineraryItem, TransportMode, Trip } from '../types/minemap'
+import { BookingDetailModal } from './BookingDetailModal'
 import { TripMap } from './TripMap'
 
 interface TripTimelineProps {
@@ -32,7 +33,11 @@ interface TripTimelineProps {
   bookings: Booking[]
   onSaveItem: (item: Omit<ItineraryItem, 'id'>, existingId?: string) => Promise<void>
   onDeleteItem: (itemId: string) => Promise<void>
-  onOpenBooking: (booking: Booking) => void
+  onSaveBooking: (
+    booking: Omit<Booking, 'id'>,
+    file?: File | null,
+    existingId?: string,
+  ) => Promise<void>
 }
 
 const TRANSPORT_OPTIONS: { value: TransportMode; label: string }[] = [
@@ -233,13 +238,14 @@ export function TripTimeline({
   bookings,
   onSaveItem,
   onDeleteItem,
-  onOpenBooking,
+  onSaveBooking,
 }: TripTimelineProps) {
   const todayDay = useMemo(() => getTodayDayNumber(trip), [trip])
 
   const [activeDay, setActiveDay] = useState<number>(() => getTodayDayNumber(trip) ?? 1)
   const [mobileView, setMobileView] = useState<'list' | 'map'>('list')
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null)
+  const [viewingBookingId, setViewingBookingId] = useState<string | null>(null)
   const [nowMinutes, setNowMinutes] = useState<number>(() => getCurrentMinutesOfDay())
   const [modalOpen, setModalOpen] = useState(false)
   const [modalMode, setModalMode] = useState<'create' | 'edit' | 'duplicate'>('create')
@@ -336,6 +342,11 @@ export function TripTimeline({
         (item) => typeof item.latitude === 'number' && typeof item.longitude === 'number',
       ).length,
     [dayItems],
+  )
+
+  const viewingBooking = useMemo(
+    () => (viewingBookingId ? bookings.find((b) => b.id === viewingBookingId) ?? null : null),
+    [bookings, viewingBookingId],
   )
 
   if (!trip) {
@@ -676,11 +687,11 @@ export function TripTimeline({
                                       type="button"
                                       onClick={(e) => {
                                         e.stopPropagation()
-                                        onOpenBooking(linkedBooking)
+                                        setViewingBookingId(linkedBooking.id)
                                       }}
                                       className="p-1 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F6D27A] cursor-pointer"
-                                      aria-label="查看憑證詳情"
-                                      title="查看憑證詳情"
+                                      aria-label="查看或修改憑證詳情"
+                                      title="查看或修改憑證詳情"
                                     >
                                       <Eye className="w-3.5 h-3.5" />
                                     </button>
@@ -692,7 +703,7 @@ export function TripTimeline({
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation()
-                                    onOpenBooking(linkedBooking)
+                                    setViewingBookingId(linkedBooking.id)
                                   }}
                                   className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[#3E3A39] bg-[#B9DAA5] hover:bg-[#F6D27A] cursor-pointer"
                                 >
@@ -982,6 +993,12 @@ export function TripTimeline({
           </div>
         </div>
       )}
+
+      <BookingDetailModal
+        booking={viewingBooking}
+        onClose={() => setViewingBookingId(null)}
+        onSaveBooking={onSaveBooking}
+      />
     </section>
   )
 }

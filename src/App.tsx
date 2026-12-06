@@ -434,10 +434,7 @@ function App() {
             bookings={tripBookings}
             onSaveItem={handleSaveItem}
             onDeleteItem={handleDeleteItem}
-            onOpenBooking={(booking) => {
-              setHighlightedBooking(booking)
-              setActiveTab('vouchers')
-            }}
+            onSaveBooking={handleSaveBooking}
           />
         )}
 
