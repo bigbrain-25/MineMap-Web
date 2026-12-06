@@ -70,7 +70,7 @@ export interface AppSummaryResponse {
   }>
 }
 
-const APP_VERSION = 'v2.0.1'
+const APP_VERSION = 'v2.0.4'
 const APP_URL = 'https://minemap.krkl.site'
 const R2_PREFIX = 'minemap/'
 const HKT_OFFSET_MS = 8 * 60 * 60 * 1000
@@ -283,6 +283,84 @@ async function parseBody<T>(request: Request): Promise<T | null> {
   }
 }
 
+function sanitizeBookingUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+  try {
+    const parsed = new URL(candidate)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null
+  } catch {
+    return null
+  }
+}
+
+const REQUIRED_COLUMNS: Record<string, Array<{ name: string; definition: string }>> = {
+  trips: [
+    { name: 'country_flag', definition: "TEXT NOT NULL DEFAULT '🗺️'" },
+    { name: 'notes', definition: "TEXT NOT NULL DEFAULT ''" },
+    { name: 'theme_color', definition: "TEXT NOT NULL DEFAULT '#A8D3E6'" },
+    { name: 'created_at', definition: "TEXT NOT NULL DEFAULT ''" },
+    { name: 'updated_at', definition: "TEXT NOT NULL DEFAULT ''" },
+  ],
+  bookings: [
+    { name: 'status', definition: "TEXT NOT NULL DEFAULT 'confirmed'" },
+    { name: 'reference_code', definition: "TEXT NOT NULL DEFAULT ''" },
+    { name: 'booking_time', definition: "TEXT NOT NULL DEFAULT ''" },
+    { name: 'location', definition: "TEXT NOT NULL DEFAULT ''" },
+    { name: 'notes', definition: "TEXT NOT NULL DEFAULT ''" },
+    { name: 'booking_url', definition: 'TEXT' },
+    { name: 'file_path', definition: 'TEXT' },
+    { name: 'file_name', definition: 'TEXT' },
+    { name: 'preview_url', definition: 'TEXT' },
+    { name: 'created_at', definition: "TEXT NOT NULL DEFAULT ''" },
+    { name: 'updated_at', definition: "TEXT NOT NULL DEFAULT ''" },
+  ],
+  itinerary_items: [
+    { name: 'start_time', definition: "TEXT NOT NULL DEFAULT '09:00'" },
+    { name: 'transport_mode', definition: "TEXT NOT NULL DEFAULT 'walk'" },
+    { name: 'notes', definition: "TEXT NOT NULL DEFAULT ''" },
+    { name: 'latitude', definition: 'REAL' },
+    { name: 'longitude', definition: 'REAL' },
+    { name: 'booking_id', definition: 'TEXT' },
+    { name: 'sort_order', definition: 'INTEGER NOT NULL DEFAULT 0' },
+    { name: 'created_at', definition: "TEXT NOT NULL DEFAULT ''" },
+    { name: 'updated_at', definition: "TEXT NOT NULL DEFAULT ''" },
+  ],
+}
+
+let schemaReadyPromise: Promise<void> | null = null
+
+async function runSchemaCheck(db: D1Database): Promise<void> {
+  for (const [table, columns] of Object.entries(REQUIRED_COLUMNS)) {
+    const info = await db.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>()
+    if (info.results.length === 0) continue
+    const existing = new Set(info.results.map((col) => col.name))
+    for (const col of columns) {
+      if (existing.has(col.name)) continue
+      try {
+        await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${col.name} ${col.definition}`).run()
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        if (!msg.toLowerCase().includes('duplicate column name')) {
+          throw err
+        }
+      }
+    }
+  }
+}
+
+async function ensureSchema(db: D1Database): Promise<void> {
+  if (!schemaReadyPromise) {
+    schemaReadyPromise = runSchemaCheck(db).catch((err) => {
+      schemaReadyPromise = null
+      throw err
+    })
+  }
+  await schemaReadyPromise
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
@@ -293,6 +371,10 @@ export default {
     }
 
     try {
+      if (env.DB) {
+        await ensureSchema(env.DB)
+      }
+
       // 健康檢查（供前端偵測 D1 Worker 是否在線）
       if (pathname === '/api/health' && request.method === 'GET') {
         await env.DB.prepare('SELECT 1').first()
@@ -400,10 +482,10 @@ export default {
           const tripId = url.searchParams.get('trip_id')
           const stmt = tripId
             ? env.DB.prepare(
-                'SELECT id, trip_id, category, status, title, reference_code, booking_time, location, notes, file_path, file_name, preview_url, created_at FROM bookings WHERE trip_id = ? ORDER BY created_at DESC',
+                'SELECT id, trip_id, category, status, title, reference_code, booking_time, location, notes, booking_url, file_path, file_name, preview_url, created_at FROM bookings WHERE trip_id = ? ORDER BY created_at DESC',
               ).bind(tripId)
             : env.DB.prepare(
-                'SELECT id, trip_id, category, status, title, reference_code, booking_time, location, notes, file_path, file_name, preview_url, created_at FROM bookings ORDER BY created_at DESC',
+                'SELECT id, trip_id, category, status, title, reference_code, booking_time, location, notes, booking_url, file_path, file_name, preview_url, created_at FROM bookings ORDER BY created_at DESC',
               )
           const { results } = await stmt.all()
           return jsonResponse({ bookings: results })
@@ -416,8 +498,8 @@ export default {
           }
           const id = typeof body.id === 'string' && body.id ? body.id : crypto.randomUUID()
           await env.DB.prepare(
-            `INSERT INTO bookings (id, trip_id, category, status, title, reference_code, booking_time, location, notes, file_path, file_name, preview_url)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO bookings (id, trip_id, category, status, title, reference_code, booking_time, location, notes, booking_url, file_path, file_name, preview_url)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
             .bind(
               id,
@@ -429,6 +511,7 @@ export default {
               String(body.booking_time ?? ''),
               String(body.location ?? ''),
               String(body.notes ?? ''),
+              sanitizeBookingUrl(body.booking_url),
               body.file_path ?? null,
               body.file_name ?? null,
               body.preview_url ?? null,
@@ -436,7 +519,7 @@ export default {
             .run()
 
           const created = await env.DB.prepare(
-            'SELECT id, trip_id, category, status, title, reference_code, booking_time, location, notes, file_path, file_name, preview_url, created_at FROM bookings WHERE id = ?',
+            'SELECT id, trip_id, category, status, title, reference_code, booking_time, location, notes, booking_url, file_path, file_name, preview_url, created_at FROM bookings WHERE id = ?',
           )
             .bind(id)
             .first()
@@ -451,6 +534,7 @@ export default {
           const body = await parseBody<Record<string, unknown>>(request)
           if (!body) return errorResponse('Invalid JSON body', 400)
 
+          const hasBookingUrl = Object.prototype.hasOwnProperty.call(body, 'booking_url')
           await env.DB.prepare(
             `UPDATE bookings
              SET category = COALESCE(?, category),
@@ -460,6 +544,7 @@ export default {
                  booking_time = COALESCE(?, booking_time),
                  location = COALESCE(?, location),
                  notes = COALESCE(?, notes),
+                 booking_url = CASE WHEN ? = 1 THEN ? ELSE booking_url END,
                  file_path = COALESCE(?, file_path),
                  file_name = COALESCE(?, file_name),
                  preview_url = COALESCE(?, preview_url),
@@ -474,6 +559,8 @@ export default {
               body.booking_time ?? null,
               body.location ?? null,
               body.notes ?? null,
+              hasBookingUrl ? 1 : 0,
+              hasBookingUrl ? sanitizeBookingUrl(body.booking_url) : null,
               body.file_path ?? null,
               body.file_name ?? null,
               body.preview_url ?? null,
@@ -482,7 +569,7 @@ export default {
             .run()
 
           const updated = await env.DB.prepare(
-            'SELECT id, trip_id, category, status, title, reference_code, booking_time, location, notes, file_path, file_name, preview_url, created_at FROM bookings WHERE id = ?',
+            'SELECT id, trip_id, category, status, title, reference_code, booking_time, location, notes, booking_url, file_path, file_name, preview_url, created_at FROM bookings WHERE id = ?',
           )
             .bind(id)
             .first()

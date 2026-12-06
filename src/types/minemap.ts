@@ -37,6 +37,7 @@ export interface Booking {
   booking_time: string // ISO or YYYY-MM-DD HH:mm
   location: string
   notes: string
+  booking_url?: string | null
   file_path?: string | null
   file_name?: string | null
   preview_url?: string | null // local object/data URL for demo mode or R2 URL

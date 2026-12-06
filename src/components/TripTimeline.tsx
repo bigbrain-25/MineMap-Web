@@ -4,6 +4,9 @@ import {
   CalendarCheck,
   Car,
   Clock,
+  Copy,
+  ExternalLink,
+  Eye,
   Footprints,
   List,
   Map as MapIcon,
@@ -101,6 +104,56 @@ function formatCountdown(diffMinutes: number): string {
   return mins === 0 ? `${hrs} 小時後` : `${hrs} 小時 ${mins} 分後`
 }
 
+function getSafeHttpUrl(raw?: string | null): string | null {
+  if (!raw) return null
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+  try {
+    const parsed = new URL(candidate)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null
+  } catch {
+    return null
+  }
+}
+
+const HOUR_OPTIONS = Array.from({ length: 24 }, (_, idx) => String(idx).padStart(2, '0'))
+const MINUTE_OPTIONS = Array.from({ length: 12 }, (_, idx) => String(idx * 5).padStart(2, '0'))
+
+function normalize24hTime(raw: string, fallback = '09:00'): string {
+  const cleaned = raw.trim().replace(/[：.]/g, ':')
+  if (!cleaned) return fallback
+
+  let h: number
+  let m: number
+
+  if (cleaned.includes(':')) {
+    const [hStr, mStr] = cleaned.split(':')
+    h = Number(hStr)
+    m = mStr === '' ? 0 : Number(mStr)
+  } else if (/^\d{3,4}$/.test(cleaned)) {
+    const padded = cleaned.padStart(4, '0')
+    h = Number(padded.slice(0, 2))
+    m = Number(padded.slice(2, 4))
+  } else if (/^\d{1,2}$/.test(cleaned)) {
+    h = Number(cleaned)
+    m = 0
+  } else {
+    return fallback
+  }
+
+  if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+    return fallback
+  }
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
+
+function split24hTime(timeStr: string): { hour: string; minute: string } {
+  const normalized = normalize24hTime(timeStr, '09:00')
+  const [hour, minute] = normalized.split(':')
+  return { hour, minute }
+}
+
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180
   const R = 6371
@@ -189,7 +242,9 @@ export function TripTimeline({
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null)
   const [nowMinutes, setNowMinutes] = useState<number>(() => getCurrentMinutesOfDay())
   const [modalOpen, setModalOpen] = useState(false)
+  const [modalMode, setModalMode] = useState<'create' | 'edit' | 'duplicate'>('create')
   const [editingItem, setEditingItem] = useState<ItineraryItem | null>(null)
+  const [formDay, setFormDay] = useState<number>(1)
   const dayButtonRefs = useRef<Record<number, HTMLButtonElement | null>>({})
 
   const [startTime, setStartTime] = useState('09:00')
@@ -292,7 +347,9 @@ export function TripTimeline({
   }
 
   const openCreateModal = () => {
+    setModalMode('create')
     setEditingItem(null)
+    setFormDay(safeDay)
     setStartTime('09:30')
     setPlaceName('')
     setTransportMode('walk')
@@ -304,8 +361,24 @@ export function TripTimeline({
   }
 
   const openEditModal = (item: ItineraryItem) => {
+    setModalMode('edit')
     setEditingItem(item)
-    setStartTime(item.start_time)
+    setFormDay(item.day_number)
+    setStartTime(normalize24hTime(item.start_time))
+    setPlaceName(item.place_name)
+    setTransportMode(item.transport_mode)
+    setNotes(item.notes || '')
+    setLatitude(item.latitude != null ? String(item.latitude) : '')
+    setLongitude(item.longitude != null ? String(item.longitude) : '')
+    setBookingId(item.booking_id || '')
+    setModalOpen(true)
+  }
+
+  const openDuplicateModal = (item: ItineraryItem) => {
+    setModalMode('duplicate')
+    setEditingItem(null)
+    setFormDay(item.day_number)
+    setStartTime(normalize24hTime(item.start_time))
     setPlaceName(item.place_name)
     setTransportMode(item.transport_mode)
     setNotes(item.notes || '')
@@ -343,13 +416,15 @@ export function TripTimeline({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!placeName.trim()) return
+    const normalizedTime = normalize24hTime(startTime)
+    const targetDay = Math.min(totalDays, Math.max(1, formDay))
     setSaving(true)
     try {
       await onSaveItem(
         {
           trip_id: trip.id,
-          day_number: safeDay,
-          start_time: startTime,
+          day_number: targetDay,
+          start_time: normalizedTime,
           place_name: placeName.trim(),
           transport_mode: transportMode,
           notes: notes.trim(),
@@ -357,13 +432,22 @@ export function TripTimeline({
           longitude: longitude ? Number(longitude) : null,
           booking_id: bookingId || null,
         },
-        editingItem?.id,
+        modalMode === 'edit' ? editingItem?.id : undefined,
       )
+      if (targetDay !== safeDay) {
+        setActiveDay(targetDay)
+        setFocusedItemId(null)
+      }
       setModalOpen(false)
     } finally {
       setSaving(false)
     }
   }
+
+  const { hour: selectedHour, minute: selectedMinute } = split24hTime(startTime)
+  const minuteSelectOptions = MINUTE_OPTIONS.includes(selectedMinute)
+    ? MINUTE_OPTIONS
+    : [...MINUTE_OPTIONS, selectedMinute].sort()
 
   return (
     <section className="space-y-4 sm:space-y-5">
@@ -572,19 +656,51 @@ export function TripTimeline({
                                 </button>
                               </>
                             )}
-                            {linkedBooking && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  onOpenBooking(linkedBooking)
-                                }}
-                                className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[#3E3A39] bg-[#B9DAA5] hover:bg-[#F6D27A] cursor-pointer"
-                              >
-                                <Ticket className="w-3.5 h-3.5" />
-                                憑證：{linkedBooking.title}
-                              </button>
-                            )}
+                            {linkedBooking && (() => {
+                              const safeBookingUrl = getSafeHttpUrl(linkedBooking.booking_url)
+                              if (safeBookingUrl) {
+                                return (
+                                  <span className="inline-flex items-center gap-1">
+                                    <a
+                                      href={safeBookingUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[#3E3A39] bg-[#B9DAA5] hover:bg-[#F6D27A] text-[#3E3A39]"
+                                    >
+                                      <Ticket className="w-3.5 h-3.5 shrink-0" />
+                                      <span>憑證：{linkedBooking.title}</span>
+                                      <ExternalLink className="w-3 h-3 shrink-0" />
+                                    </a>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        onOpenBooking(linkedBooking)
+                                      }}
+                                      className="p-1 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F6D27A] cursor-pointer"
+                                      aria-label="查看憑證詳情"
+                                      title="查看憑證詳情"
+                                    >
+                                      <Eye className="w-3.5 h-3.5" />
+                                    </button>
+                                  </span>
+                                )
+                              }
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    onOpenBooking(linkedBooking)
+                                  }}
+                                  className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[#3E3A39] bg-[#B9DAA5] hover:bg-[#F6D27A] cursor-pointer"
+                                >
+                                  <Ticket className="w-3.5 h-3.5" />
+                                  憑證：{linkedBooking.title}
+                                </button>
+                              )
+                            })()}
                           </div>
                         </div>
                       </div>
@@ -595,9 +711,19 @@ export function TripTimeline({
                       >
                         <button
                           type="button"
+                          onClick={() => openDuplicateModal(item)}
+                          className="p-2.5 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#A8D3E6] cursor-pointer"
+                          aria-label="複製行程"
+                          title="複製行程到同日或其他 Day"
+                        >
+                          <Copy className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => openEditModal(item)}
                           className="p-2.5 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F6D27A] cursor-pointer"
                           aria-label="編輯行程"
+                          title="編輯行程"
                         >
                           <Pencil className="w-4 h-4" />
                         </button>
@@ -606,6 +732,7 @@ export function TripTimeline({
                           onClick={() => handleConfirmDelete(item)}
                           className="p-2.5 rounded-xl border-2 border-[#3E3A39] bg-[#FFFCF6] hover:bg-[#F2A497] cursor-pointer"
                           aria-label="刪除行程"
+                          title="刪除行程"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -665,7 +792,11 @@ export function TripTimeline({
             <div className="w-10 h-1.5 rounded-full bg-[#3E3A39]/25 mx-auto sm:hidden" />
             <div className="flex items-center justify-between">
               <h3 className="text-xl font-bold">
-                {editingItem ? '編輯行程節點' : `新增 Day ${safeDay} 行程`}
+                {modalMode === 'edit'
+                  ? '編輯行程節點'
+                  : modalMode === 'duplicate'
+                    ? '複製行程節點'
+                    : `新增 Day ${formDay} 行程`}
               </h3>
               <button
                 type="button"
@@ -680,14 +811,22 @@ export function TripTimeline({
             <form onSubmit={handleSubmit} className="space-y-3.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-bold mb-1">時間</label>
-                  <input
-                    type="time"
-                    required
-                    value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
+                  <label className="block text-sm font-bold mb-1">所屬天數 (Day)</label>
+                  <select
+                    value={formDay}
+                    onChange={(e) => setFormDay(Number(e.target.value))}
                     className="ehon-input w-full"
-                  />
+                  >
+                    {Array.from({ length: totalDays }, (_, idx) => idx + 1).map((day) => {
+                      const dateLabel = getDayDateLabel(trip.start_date, day)
+                      return (
+                        <option key={day} value={day}>
+                          Day {day}
+                          {dateLabel ? ` · ${dateLabel}` : ''}
+                        </option>
+                      )
+                    })}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-sm font-bold mb-1">交通方式</label>
@@ -702,6 +841,48 @@ export function TripTimeline({
                       </option>
                     ))}
                   </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold mb-1">時間（24 小時制，可直打或點選）</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    required
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                    onBlur={() => setStartTime((prev) => normalize24hTime(prev))}
+                    placeholder="例如 09:30 或 1930"
+                    className="ehon-input w-full font-bold tracking-wide"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      aria-label="選擇小時 (24小時制)"
+                      value={selectedHour}
+                      onChange={(e) => setStartTime(`${e.target.value}:${selectedMinute}`)}
+                      className="ehon-input w-full"
+                    >
+                      {HOUR_OPTIONS.map((hr) => (
+                        <option key={hr} value={hr}>
+                          {hr} 時
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="選擇分鐘"
+                      value={selectedMinute}
+                      onChange={(e) => setStartTime(`${selectedHour}:${e.target.value}`)}
+                      className="ehon-input w-full"
+                    >
+                      {minuteSelectOptions.map((min) => (
+                        <option key={min} value={min}>
+                          {min} 分
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </div>
 
@@ -794,7 +975,7 @@ export function TripTimeline({
                   disabled={saving}
                   className="ehon-btn px-5 py-2.5 bg-[#F6D27A] font-bold"
                 >
-                  {saving ? '儲存中...' : '儲存行程'}
+                  {saving ? '儲存中...' : modalMode === 'duplicate' ? '建立複製行程' : '儲存行程'}
                 </button>
               </div>
             </form>

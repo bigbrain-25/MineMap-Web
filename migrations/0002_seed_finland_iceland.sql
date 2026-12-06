@@ -1,7 +1,7 @@
 -- MineMap-Web 範本種子資料：芬蘭與冰島極光跨年 18 天行程 (2026-12-24 ~ 2027-01-10)
 -- 套用方式：npx wrangler d1 execute minemap-db --remote --file=migrations/0002_seed_finland_iceland.sql
 
-INSERT OR REPLACE INTO trips (id, title, destination, country_flag, start_date, end_date, notes, theme_color)
+INSERT OR IGNORE INTO trips (id, title, destination, country_flag, start_date, end_date, notes, theme_color)
 VALUES (
   'template-finland-iceland-18d',
   '芬蘭與冰島極光跨年 18 天',
@@ -14,7 +14,7 @@ VALUES (
 );
 
 -- 預訂憑證 (Bookings)
-INSERT OR REPLACE INTO bookings (id, trip_id, category, title, reference_code, booking_time, location, notes) VALUES
+INSERT OR IGNORE INTO bookings (id, trip_id, category, title, reference_code, booking_time, location, notes) VALUES
 ('tpl-bk-ay100', 'template-finland-iceland-18d', 'flight', '芬蘭航空 AY100 (HKG → HEL)', 'AY100', '2026-12-24 21:45', '香港國際機場 T1 → 赫爾辛基萬塔機場', '長途夜航，於萬呎高空迎接聖誕夜。當晚機上過夜。'),
 ('tpl-bk-ay541', 'template-finland-iceland-18d', 'flight', '芬蘭航空 AY541 (HEL → RVN)', 'AY541', '2026-12-25 07:10', '赫爾辛基萬塔機場 → 羅瓦涅米機場', '05:45 抵達赫爾辛基轉機，07:10–08:40 直飛羅瓦涅米。'),
 ('tpl-bk-vr', 'template-finland-iceland-18d', 'ticket', 'VR 極地夜行臥舖列車', 'VR-SANTA-EXP', '2026-12-25 21:00', '羅瓦涅米車站 → 赫爾辛基中央車站', '經典雙層極地臥舖列車，21:00 啟程，翌日 09:15 抵達赫爾辛基。'),
@@ -33,7 +33,7 @@ INSERT OR REPLACE INTO bookings (id, trip_id, category, title, reference_code, b
 ('tpl-bk-ay099', 'template-finland-iceland-18d', 'flight', '芬蘭航空 AY099 (HEL → HKG)', 'AY099', '2027-01-10 00:50', '赫爾辛基萬塔機場 → 香港國際機場 T1', '00:50 起飛，19:05 降落香港國際機場 T1。');
 
 -- 每日行程時間軸 (Day 1 – Day 18)
-INSERT OR REPLACE INTO itinerary_items (id, trip_id, day_number, start_time, place_name, transport_mode, notes, latitude, longitude, booking_id) VALUES
+INSERT OR IGNORE INTO itinerary_items (id, trip_id, day_number, start_time, place_name, transport_mode, notes, latitude, longitude, booking_id) VALUES
 ('tpl-d1-1', 'template-finland-iceland-18d', 1, '19:00', '香港國際機場 T1 辦理登機（AY100 21:45 起飛）', 'flight', '傍晚前往機場辦理手續，展開長途夜航，於萬呎高空迎接聖誕夜。住宿：機上過夜。', 22.308, 113.9185, 'tpl-bk-ay100'),
 ('tpl-d2-1', 'template-finland-iceland-18d', 2, '05:45', '赫爾辛基萬塔機場轉機 → AY541 飛往羅瓦涅米', 'flight', '05:45 抵達赫爾辛基轉機，搭乘 AY541（07:10–08:40）直飛羅瓦涅米。', 60.3172, 24.9633, 'tpl-bk-ay541'),
 ('tpl-d2-2', 'template-finland-iceland-18d', 2, '10:00', '聖誕老人村・跨越北極圈線 & 馴鹿雪橇', 'bus', '跨越北極圈緯度標誌線（66°33′07″ N）、與聖誕老人合影、寄送北極專屬雙郵戳明信片、體驗雪地馴鹿雪橇。', 66.5436, 25.8472, NULL),

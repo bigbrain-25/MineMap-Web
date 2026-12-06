@@ -32,21 +32,50 @@ export async function checkApiHealth(): Promise<HealthStatus> {
   }
 }
 
-export async function fetchAllData(): Promise<{
-  trips: Trip[]
-  bookings: Booking[]
-  items: ItineraryItem[]
-}> {
-  const [tripsRes, bookingsRes, itemsRes] = await Promise.all([
+export interface FetchAllResult {
+  trips: Trip[] | null
+  bookings: Booking[] | null
+  items: ItineraryItem[] | null
+  errors: string[]
+}
+
+export async function fetchAllData(): Promise<FetchAllResult> {
+  const [tripsResult, bookingsResult, itemsResult] = await Promise.allSettled([
     requestJson<{ trips: Trip[] }>('/api/trips'),
     requestJson<{ bookings: Booking[] }>('/api/bookings'),
     requestJson<{ items: ItineraryItem[] }>('/api/itinerary'),
   ])
-  return {
-    trips: tripsRes.trips ?? [],
-    bookings: bookingsRes.bookings ?? [],
-    items: itemsRes.items ?? [],
+
+  const errors: string[] = []
+  const trips =
+    tripsResult.status === 'fulfilled'
+      ? (tripsResult.value.trips ?? [])
+      : (errors.push(
+          `旅程 (/api/trips)：${tripsResult.reason instanceof Error ? tripsResult.reason.message : String(tripsResult.reason)}`,
+        ),
+        null)
+
+  const bookings =
+    bookingsResult.status === 'fulfilled'
+      ? (bookingsResult.value.bookings ?? [])
+      : (errors.push(
+          `預訂憑證 (/api/bookings)：${bookingsResult.reason instanceof Error ? bookingsResult.reason.message : String(bookingsResult.reason)}`,
+        ),
+        null)
+
+  const items =
+    itemsResult.status === 'fulfilled'
+      ? (itemsResult.value.items ?? [])
+      : (errors.push(
+          `每日行程 (/api/itinerary)：${itemsResult.reason instanceof Error ? itemsResult.reason.message : String(itemsResult.reason)}`,
+        ),
+        null)
+
+  if (trips === null && bookings === null && items === null) {
+    throw new Error(errors.join('；'))
   }
+
+  return { trips, bookings, items, errors }
 }
 
 // Trips CRUD

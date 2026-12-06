@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   booking_time TEXT NOT NULL DEFAULT '',
   location TEXT NOT NULL DEFAULT '',
   notes TEXT NOT NULL DEFAULT '',
+  booking_url TEXT,
   file_path TEXT,
   file_name TEXT,
   preview_url TEXT,

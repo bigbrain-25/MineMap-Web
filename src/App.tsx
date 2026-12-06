@@ -1,5 +1,5 @@
-import { CalendarDays, Compass, Database, HardDrive, Ticket } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { AlertTriangle, CalendarDays, Compass, Database, HardDrive, RefreshCw, Ticket, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BookingVouchers } from './components/BookingVouchers'
 import { PaperPlaneIllustration } from './components/EhonIllustrations'
 import { TripsOverview } from './components/TripsOverview'
@@ -51,6 +51,8 @@ function App() {
   const [activeTab, setActiveTab] = useState<TabKey>('overview')
   const [isD1Connected, setIsD1Connected] = useState(false)
   const [r2Enabled, setR2Enabled] = useState(false)
+  const [d1Error, setD1Error] = useState<string | null>(null)
+  const [isSyncingD1, setIsSyncingD1] = useState(false)
 
   const [trips, setTrips] = useState<Trip[]>(() => loadLocal(STORAGE_KEYS.trips, DEMO_TRIPS))
   const [itineraryItems, setItineraryItems] = useState<ItineraryItem[]>(() =>
@@ -65,35 +67,51 @@ function App() {
   )
   const [highlightedBooking, setHighlightedBooking] = useState<Booking | null>(null)
 
-  // 啟動時偵測 Cloudflare Worker D1 API 是否可用，否則自動維持本機體驗模式
-  useEffect(() => {
-    let cancelled = false
-
-    const initBackend = async () => {
+  // 偵測並同步 Cloudflare Worker D1 API（不再靜默吞錯）
+  const syncFromD1 = useCallback(async () => {
+    setIsSyncingD1(true)
+    try {
       const health = await checkApiHealth()
-      if (cancelled || !health.ok) return
-
-      try {
-        const data = await fetchAllData()
-        if (cancelled) return
-        setIsD1Connected(true)
-        setR2Enabled(Boolean(health.r2Enabled))
-        setTrips(data.trips)
-        setBookings(data.bookings)
-        setItineraryItems(data.items)
-        setSelectedTripId((prev) =>
-          prev && data.trips.some((t) => t.id === prev) ? prev : data.trips[0]?.id ?? null,
-        )
-      } catch {
-        // 若 D1 尚未完成 migration 或查詢失敗，安全退回本機體驗模式
+      if (!health.ok) {
+        setIsD1Connected(false)
+        return
       }
-    }
 
-    void initBackend()
-    return () => {
-      cancelled = true
+      const data = await fetchAllData()
+      setIsD1Connected(true)
+      setR2Enabled(Boolean(health.r2Enabled))
+
+      if (data.trips !== null) {
+        const nextTrips = data.trips
+        setTrips(nextTrips)
+        setSelectedTripId((prev) =>
+          prev && nextTrips.some((t) => t.id === prev) ? prev : nextTrips[0]?.id ?? null,
+        )
+      }
+      if (data.bookings !== null) {
+        setBookings(data.bookings)
+      }
+      if (data.items !== null) {
+        setItineraryItems(data.items)
+      }
+
+      if (data.errors.length > 0) {
+        setD1Error(`部分 D1 資料表同步失敗：${data.errors.join('；')}`)
+      } else {
+        setD1Error(null)
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '未知錯誤'
+      setIsD1Connected(false)
+      setD1Error(`Cloudflare D1 讀取失敗，目前暫時顯示本機資料（不會同步到雲端）：${msg}`)
+    } finally {
+      setIsSyncingD1(false)
     }
   }, [])
+
+  useEffect(() => {
+    void syncFromD1()
+  }, [syncFromD1])
 
   // 本機體驗模式自動儲存至 localStorage
   useEffect(() => {
@@ -132,13 +150,18 @@ function App() {
   // CRUD：Trips
   const handleSaveTrip = async (data: Omit<Trip, 'id'>, existingId?: string) => {
     if (isD1Connected) {
-      if (existingId) {
-        const updated = await updateTrip(existingId, data)
-        setTrips((prev) => prev.map((t) => (t.id === existingId ? updated : t)))
-      } else {
-        const created = await createTrip(data)
-        setTrips((prev) => [...prev, created])
-        setSelectedTripId(created.id)
+      try {
+        if (existingId) {
+          const updated = await updateTrip(existingId, data)
+          setTrips((prev) => prev.map((t) => (t.id === existingId ? updated : t)))
+        } else {
+          const created = await createTrip(data)
+          setTrips((prev) => [...prev, created])
+          setSelectedTripId(created.id)
+        }
+        setD1Error(null)
+      } catch (err) {
+        setD1Error(`儲存旅程到 D1 失敗：${err instanceof Error ? err.message : '未知錯誤'}`)
       }
       return
     }
@@ -154,7 +177,13 @@ function App() {
 
   const handleDeleteTrip = async (tripId: string) => {
     if (isD1Connected) {
-      await deleteTrip(tripId)
+      try {
+        await deleteTrip(tripId)
+        setD1Error(null)
+      } catch (err) {
+        setD1Error(`從 D1 刪除旅程失敗：${err instanceof Error ? err.message : '未知錯誤'}`)
+        return
+      }
     }
     setTrips((prev) => {
       const next = prev.filter((t) => t.id !== tripId)
@@ -170,12 +199,17 @@ function App() {
   // CRUD：Itinerary Items
   const handleSaveItem = async (data: Omit<ItineraryItem, 'id'>, existingId?: string) => {
     if (isD1Connected) {
-      if (existingId) {
-        const updated = await updateItineraryItem(existingId, data)
-        setItineraryItems((prev) => prev.map((i) => (i.id === existingId ? updated : i)))
-      } else {
-        const created = await createItineraryItem(data)
-        setItineraryItems((prev) => [...prev, created])
+      try {
+        if (existingId) {
+          const updated = await updateItineraryItem(existingId, data)
+          setItineraryItems((prev) => prev.map((i) => (i.id === existingId ? updated : i)))
+        } else {
+          const created = await createItineraryItem(data)
+          setItineraryItems((prev) => [...prev, created])
+        }
+        setD1Error(null)
+      } catch (err) {
+        setD1Error(`儲存行程到 D1 失敗：${err instanceof Error ? err.message : '未知錯誤'}`)
       }
       return
     }
@@ -189,7 +223,13 @@ function App() {
 
   const handleDeleteItem = async (itemId: string) => {
     if (isD1Connected) {
-      await deleteItineraryItem(itemId)
+      try {
+        await deleteItineraryItem(itemId)
+        setD1Error(null)
+      } catch (err) {
+        setD1Error(`從 D1 刪除行程失敗：${err instanceof Error ? err.message : '未知錯誤'}`)
+        return
+      }
     }
     setItineraryItems((prev) => prev.filter((i) => i.id !== itemId))
   }
@@ -225,12 +265,17 @@ function App() {
     }
 
     if (isD1Connected) {
-      if (existingId) {
-        const updated = await updateBooking(existingId, payload)
-        setBookings((prev) => prev.map((b) => (b.id === existingId ? updated : b)))
-      } else {
-        const created = await createBooking(payload)
-        setBookings((prev) => [created, ...prev])
+      try {
+        if (existingId) {
+          const updated = await updateBooking(existingId, payload)
+          setBookings((prev) => prev.map((b) => (b.id === existingId ? updated : b)))
+        } else {
+          const created = await createBooking(payload)
+          setBookings((prev) => [created, ...prev])
+        }
+        setD1Error(null)
+      } catch (err) {
+        setD1Error(`儲存預訂憑證到 D1 失敗：${err instanceof Error ? err.message : '未知錯誤'}`)
       }
       return
     }
@@ -244,7 +289,13 @@ function App() {
 
   const handleDeleteBooking = async (bookingId: string) => {
     if (isD1Connected) {
-      await deleteBooking(bookingId)
+      try {
+        await deleteBooking(bookingId)
+        setD1Error(null)
+      } catch (err) {
+        setD1Error(`從 D1 刪除預訂憑證失敗：${err instanceof Error ? err.message : '未知錯誤'}`)
+        return
+      }
     }
     setBookings((prev) => prev.filter((b) => b.id !== bookingId))
     setItineraryItems((prev) =>
@@ -328,6 +379,39 @@ function App() {
           </nav>
         </div>
       </header>
+
+      {d1Error && (
+        <div className="max-w-7xl mx-auto px-3 sm:px-5 mt-2">
+          <div
+            role="alert"
+            className="ehon-card px-3.5 py-2.5 sm:px-4 sm:py-3 bg-[#F2A497]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+          >
+            <div className="flex items-start gap-2 min-w-0">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#3E3A39]" />
+              <p className="text-xs sm:text-sm font-bold text-[#3E3A39] break-words">{d1Error}</p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+              <button
+                type="button"
+                disabled={isSyncingD1}
+                onClick={() => void syncFromD1()}
+                className="ehon-btn px-3 py-1.5 text-xs font-bold bg-[#F6D27A] flex items-center gap-1.5 disabled:opacity-60"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isSyncingD1 ? 'animate-spin' : ''}`} />
+                {isSyncingD1 ? '同步中...' : '重新同步 D1'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setD1Error(null)}
+                aria-label="關閉錯誤提示"
+                className="ehon-btn p-1.5 bg-[#FFFCF6]"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <main className="max-w-7xl mx-auto px-3 sm:px-5 mt-2">
         {activeTab === 'overview' && (

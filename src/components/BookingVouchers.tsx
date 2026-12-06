@@ -5,8 +5,10 @@ import {
   CheckCircle2,
   Clock3,
   Copy,
+  ExternalLink,
   Eye,
   FileText,
+  Link2,
   MapPin,
   Pencil,
   Plane,
@@ -73,6 +75,19 @@ function StatusIcon({ status }: { status: BookingStatus }) {
   }
 }
 
+function normalizeBookingUrl(raw?: string | null): string | null {
+  if (!raw) return null
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+  try {
+    const parsed = new URL(candidate)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null
+  } catch {
+    return null
+  }
+}
+
 export function BookingVouchers({
   trip,
   bookings,
@@ -94,6 +109,7 @@ export function BookingVouchers({
   const [referenceCode, setReferenceCode] = useState('')
   const [bookingTime, setBookingTime] = useState('')
   const [location, setLocation] = useState('')
+  const [bookingUrl, setBookingUrl] = useState('')
   const [notes, setNotes] = useState('')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
@@ -159,6 +175,7 @@ export function BookingVouchers({
     setReferenceCode('')
     setBookingTime(`${trip.start_date} 10:00`)
     setLocation('')
+    setBookingUrl('')
     setNotes('')
     setSelectedFile(null)
     setModalOpen(true)
@@ -172,6 +189,7 @@ export function BookingVouchers({
     setReferenceCode(booking.reference_code)
     setBookingTime(booking.booking_time)
     setLocation(booking.location)
+    setBookingUrl(booking.booking_url ?? '')
     setNotes(booking.notes)
     setSelectedFile(null)
     setModalOpen(true)
@@ -191,6 +209,7 @@ export function BookingVouchers({
           reference_code: referenceCode.trim(),
           booking_time: bookingTime.trim(),
           location: location.trim(),
+          booking_url: normalizeBookingUrl(bookingUrl),
           notes: notes.trim(),
           file_path: editingBooking?.file_path ?? null,
           file_name: selectedFile?.name ?? editingBooking?.file_name ?? null,
@@ -375,6 +394,19 @@ export function BookingVouchers({
                       <span>{booking.location}</span>
                     </p>
                   )}
+                  {normalizeBookingUrl(booking.booking_url) && (
+                    <div className="pt-1">
+                      <a
+                        href={normalizeBookingUrl(booking.booking_url)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-[#3E3A39] bg-[#A8D3E6] hover:bg-[#F6D27A] text-xs font-bold text-[#3E3A39]"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                        開啟憑證連結
+                      </a>
+                    </div>
+                  )}
                 </div>
 
                 {booking.file_name && (
@@ -463,6 +495,20 @@ export function BookingVouchers({
                 <strong>地點：</strong>
                 {activePreview.location || '未指定'}
               </p>
+              {normalizeBookingUrl(activePreview.booking_url) && (
+                <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                  <strong>憑證連結：</strong>
+                  <a
+                    href={normalizeBookingUrl(activePreview.booking_url)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-[#3E3A39] bg-[#A8D3E6] hover:bg-[#F6D27A] text-xs font-bold text-[#3E3A39]"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    直接訪問連結
+                  </a>
+                </div>
+              )}
               {activePreview.notes && (
                 <p>
                   <strong>備註：</strong>
@@ -599,6 +645,21 @@ export function BookingVouchers({
                     onChange={(e) => setLocation(e.target.value)}
                     placeholder="機場 / 飯店地址"
                     className="ehon-input w-full"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold mb-1">憑證網址 / 訂位連結 (選填)</label>
+                <div className="relative">
+                  <Link2 className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#3E3A39]/60 pointer-events-none" />
+                  <input
+                    type="text"
+                    inputMode="url"
+                    value={bookingUrl}
+                    onChange={(e) => setBookingUrl(e.target.value)}
+                    placeholder="https://...（在行程頁點擊憑證即可直接開啟）"
+                    className="ehon-input w-full pl-9"
                   />
                 </div>
               </div>
