@@ -70,7 +70,7 @@ export interface AppSummaryResponse {
   }>
 }
 
-const APP_VERSION = 'v2.1.1'
+const APP_VERSION = 'v2.1.2'
 const APP_URL = 'https://minemap.krkl.site'
 const R2_PREFIX = 'minemap/'
 const HKT_OFFSET_MS = 8 * 60 * 60 * 1000
@@ -324,6 +324,7 @@ const REQUIRED_COLUMNS: Record<string, Array<{ name: string; definition: string 
     { name: 'latitude', definition: 'REAL' },
     { name: 'longitude', definition: 'REAL' },
     { name: 'booking_id', definition: 'TEXT' },
+    { name: 'is_accommodation', definition: 'INTEGER NOT NULL DEFAULT 0' },
     { name: 'sort_order', definition: 'INTEGER NOT NULL DEFAULT 0' },
     { name: 'created_at', definition: "TEXT NOT NULL DEFAULT ''" },
     { name: 'updated_at', definition: "TEXT NOT NULL DEFAULT ''" },
@@ -589,10 +590,10 @@ export default {
           const tripId = url.searchParams.get('trip_id')
           const stmt = tripId
             ? env.DB.prepare(
-                'SELECT id, trip_id, day_number, start_time, place_name, transport_mode, notes, latitude, longitude, booking_id, sort_order, created_at FROM itinerary_items WHERE trip_id = ? ORDER BY day_number ASC, start_time ASC',
+                'SELECT id, trip_id, day_number, start_time, place_name, transport_mode, notes, latitude, longitude, booking_id, is_accommodation, sort_order, created_at FROM itinerary_items WHERE trip_id = ? ORDER BY day_number ASC, start_time ASC',
               ).bind(tripId)
             : env.DB.prepare(
-                'SELECT id, trip_id, day_number, start_time, place_name, transport_mode, notes, latitude, longitude, booking_id, sort_order, created_at FROM itinerary_items ORDER BY day_number ASC, start_time ASC',
+                'SELECT id, trip_id, day_number, start_time, place_name, transport_mode, notes, latitude, longitude, booking_id, is_accommodation, sort_order, created_at FROM itinerary_items ORDER BY day_number ASC, start_time ASC',
               )
           const { results } = await stmt.all()
           return jsonResponse({ items: results })
@@ -605,8 +606,8 @@ export default {
           }
           const id = typeof body.id === 'string' && body.id ? body.id : crypto.randomUUID()
           await env.DB.prepare(
-            `INSERT INTO itinerary_items (id, trip_id, day_number, start_time, place_name, transport_mode, notes, latitude, longitude, booking_id, sort_order)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO itinerary_items (id, trip_id, day_number, start_time, place_name, transport_mode, notes, latitude, longitude, booking_id, is_accommodation, sort_order)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
             .bind(
               id,
@@ -619,12 +620,13 @@ export default {
               body.latitude ?? null,
               body.longitude ?? null,
               body.booking_id ?? null,
+              body.is_accommodation ? 1 : 0,
               Number(body.sort_order ?? 0),
             )
             .run()
 
           const created = await env.DB.prepare(
-            'SELECT id, trip_id, day_number, start_time, place_name, transport_mode, notes, latitude, longitude, booking_id, sort_order, created_at FROM itinerary_items WHERE id = ?',
+            'SELECT id, trip_id, day_number, start_time, place_name, transport_mode, notes, latitude, longitude, booking_id, is_accommodation, sort_order, created_at FROM itinerary_items WHERE id = ?',
           )
             .bind(id)
             .first()
@@ -639,6 +641,7 @@ export default {
           const body = await parseBody<Record<string, unknown>>(request)
           if (!body) return errorResponse('Invalid JSON body', 400)
 
+          const hasIsAccommodation = Object.prototype.hasOwnProperty.call(body, 'is_accommodation')
           await env.DB.prepare(
             `UPDATE itinerary_items
              SET day_number = COALESCE(?, day_number),
@@ -649,6 +652,7 @@ export default {
                  latitude = ?,
                  longitude = ?,
                  booking_id = ?,
+                 is_accommodation = CASE WHEN ? = 1 THEN ? ELSE is_accommodation END,
                  sort_order = COALESCE(?, sort_order),
                  updated_at = datetime('now')
              WHERE id = ?`,
@@ -662,13 +666,15 @@ export default {
               body.latitude ?? null,
               body.longitude ?? null,
               body.booking_id ?? null,
+              hasIsAccommodation ? 1 : 0,
+              body.is_accommodation ? 1 : 0,
               body.sort_order ?? null,
               id,
             )
             .run()
 
           const updated = await env.DB.prepare(
-            'SELECT id, trip_id, day_number, start_time, place_name, transport_mode, notes, latitude, longitude, booking_id, sort_order, created_at FROM itinerary_items WHERE id = ?',
+            'SELECT id, trip_id, day_number, start_time, place_name, transport_mode, notes, latitude, longitude, booking_id, is_accommodation, sort_order, created_at FROM itinerary_items WHERE id = ?',
           )
             .bind(id)
             .first()

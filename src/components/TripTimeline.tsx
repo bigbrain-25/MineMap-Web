@@ -71,12 +71,17 @@ function TransportIcon({ mode }: { mode: TransportMode }) {
 const HOTEL_NAME_REGEX =
   /入住|check[\s-]?in|飯店|酒店|旅館|民宿|旅宿|青旅|度假村|渡假村|玻璃屋|木屋|hotel|hostel|airbnb|cabin|lodge|igloo|guesthouse|villa|resort|apartment|\binn\b/i
 
+const OVERNIGHT_TRANSIT_REGEX =
+  /過夜|夜車|臥鋪|臥舖|夜班機|紅眼|機上過夜|車上過夜|夜行|極地列車|聖誕老人特快|santa\s*claus\s*express|sleeper|overnight|night\s*train|red[\s-]?eye/i
+
 const HOTEL_STATUS_META = {
   confirmed: { label: '已確認', color: '#B9DAA5' },
   pending: { label: '待確認', color: '#F6D27A' },
   not_booked: { label: '尚未預訂', color: '#F2A497' },
   cancelled: { label: '已取消', color: '#E5E0D8' },
 } as const
+
+type AccommodationKind = 'hotel' | 'flight' | 'train' | 'ferry'
 
 function getDayDateLabel(startDateStr: string, dayNumber: number): string {
   const base = new Date(`${startDateStr}T00:00:00`)
@@ -96,11 +101,71 @@ function getDayDateIso(startDateStr: string, dayNumber: number): string | null {
 }
 
 function isAccommodationItem(item: ItineraryItem, bookings: Booking[]): boolean {
+  if (item.is_accommodation) return true
   if (item.booking_id) {
     const linked = bookings.find((b) => b.id === item.booking_id)
     if (linked?.category === 'hotel') return true
   }
-  return HOTEL_NAME_REGEX.test(item.place_name)
+  if (HOTEL_NAME_REGEX.test(item.place_name)) return true
+  return (
+    OVERNIGHT_TRANSIT_REGEX.test(item.place_name) ||
+    OVERNIGHT_TRANSIT_REGEX.test(item.notes || '')
+  )
+}
+
+function getAccommodationKind(
+  item: ItineraryItem,
+  linkedBooking?: Booking,
+): AccommodationKind {
+  const text = `${item.place_name} ${item.notes || ''} ${linkedBooking?.title || ''}`
+  if (
+    item.transport_mode === 'flight' ||
+    linkedBooking?.category === 'flight' ||
+    /航班|飛機|班機|紅眼|機上過夜|red[\s-]?eye|\bflight\b/i.test(text)
+  ) {
+    return 'flight'
+  }
+  if (
+    item.transport_mode === 'train' ||
+    /火車|臥鋪|臥舖|夜車|列車|極地列車|santa\s*claus\s*express|sleeper|night\s*train|\btrain\b/i.test(
+      text,
+    )
+  ) {
+    return 'train'
+  }
+  if (
+    item.transport_mode === 'ferry' ||
+    /渡輪|郵輪|船上過夜|夜航|ferry|cruise/i.test(text)
+  ) {
+    return 'ferry'
+  }
+  return 'hotel'
+}
+
+function getAccommodationDisplayMeta(kind: AccommodationKind) {
+  switch (kind) {
+    case 'flight':
+      return { prefix: '機上過夜', navLabel: '導航至機場', badgeColor: '#A8D3E6' }
+    case 'train':
+      return { prefix: '臥鋪夜車', navLabel: '導航至車站', badgeColor: '#B9DAA5' }
+    case 'ferry':
+      return { prefix: '船上過夜', navLabel: '導航至碼頭', badgeColor: '#A8D3E6' }
+    default:
+      return { prefix: '入住', navLabel: '導航回飯店', badgeColor: '#F6D27A' }
+  }
+}
+
+function AccommodationKindIcon({ kind }: { kind: AccommodationKind }) {
+  switch (kind) {
+    case 'flight':
+      return <Plane className="w-3 h-3" />
+    case 'train':
+      return <Train className="w-3 h-3" />
+    case 'ferry':
+      return <Ship className="w-3 h-3" />
+    default:
+      return <BedDouble className="w-3 h-3" />
+  }
 }
 
 function bookingCoversDay(booking: Booking, dayIso: string | null): boolean {
@@ -301,6 +366,7 @@ export function TripTimeline({
   const [latitude, setLatitude] = useState('')
   const [longitude, setLongitude] = useState('')
   const [bookingId, setBookingId] = useState('')
+  const [isAccommodation, setIsAccommodation] = useState(false)
   const [geocoding, setGeocoding] = useState(false)
   const [saving, setSaving] = useState(false)
 
@@ -425,7 +491,7 @@ export function TripTimeline({
     )
   }
 
-  const openCreateModal = (presetTime = '09:30') => {
+  const openCreateModal = (presetTime = '09:30', presetAccommodation = false) => {
     setModalMode('create')
     setEditingItem(null)
     setFormDay(safeDay)
@@ -436,6 +502,7 @@ export function TripTimeline({
     setLatitude('')
     setLongitude('')
     setBookingId('')
+    setIsAccommodation(presetAccommodation)
     setModalOpen(true)
   }
 
@@ -450,6 +517,7 @@ export function TripTimeline({
     setLatitude(item.latitude != null ? String(item.latitude) : '')
     setLongitude(item.longitude != null ? String(item.longitude) : '')
     setBookingId(item.booking_id || '')
+    setIsAccommodation(isAccommodationItem(item, bookings))
     setModalOpen(true)
   }
 
@@ -464,6 +532,7 @@ export function TripTimeline({
     setLatitude(item.latitude != null ? String(item.latitude) : '')
     setLongitude(item.longitude != null ? String(item.longitude) : '')
     setBookingId(item.booking_id || '')
+    setIsAccommodation(isAccommodationItem(item, bookings))
     setModalOpen(true)
   }
 
@@ -510,6 +579,7 @@ export function TripTimeline({
           latitude: latitude ? Number(latitude) : null,
           longitude: longitude ? Number(longitude) : null,
           booking_id: bookingId || null,
+          is_accommodation: isAccommodation,
         },
         modalMode === 'edit' ? editingItem?.id : undefined,
       )
@@ -867,7 +937,7 @@ export function TripTimeline({
               </div>
               <button
                 type="button"
-                onClick={() => openCreateModal('18:00')}
+                onClick={() => openCreateModal('18:00', true)}
                 className="text-xs font-bold px-2.5 py-1 rounded-full border-2 border-[var(--ehon-border)] bg-[var(--ehon-surface)] text-[var(--ehon-ink)] hover:bg-[#F6D27A] hover:text-[var(--ehon-pill-ink)] cursor-pointer shrink-0 flex items-center gap-1"
               >
                 <Plus className="w-3 h-3 stroke-[3]" />
@@ -879,11 +949,11 @@ export function TripTimeline({
               {accommodationItems.length === 0 && fallbackHotelBookings.length === 0 ? (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-sm">
                   <p className="text-[var(--ehon-ink-muted)] font-medium">
-                    Day {safeDay} 尚未設定今晚住宿（可新增住宿行程，或在預訂憑證夾建立飯店憑證）
+                    Day {safeDay} 尚未設定今晚住宿（支援飯店、過夜飛機與臥鋪火車）
                   </p>
                   <button
                     type="button"
-                    onClick={() => openCreateModal('18:00')}
+                    onClick={() => openCreateModal('18:00', true)}
                     className="ehon-btn px-3 py-1.5 bg-[#F6D27A] text-[var(--ehon-pill-ink)] text-xs font-bold shrink-0 self-start sm:self-center"
                   >
                     ＋ 新增今晚住宿
@@ -893,6 +963,8 @@ export function TripTimeline({
                 <>
                   {accommodationItems.map((item) => {
                     const linkedBooking = bookings.find((b) => b.id === item.booking_id)
+                    const kind = getAccommodationKind(item, linkedBooking)
+                    const kindMeta = getAccommodationDisplayMeta(kind)
                     const safeBookingUrl = linkedBooking
                       ? getSafeHttpUrl(linkedBooking.booking_url)
                       : null
@@ -917,9 +989,12 @@ export function TripTimeline({
                         <div className="flex items-start justify-between gap-2.5">
                           <div className="space-y-1.5 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[var(--ehon-border)] bg-[#F6D27A] text-[var(--ehon-pill-ink)]">
-                                <Clock className="w-3 h-3" />
-                                入住 {item.start_time}
+                              <span
+                                className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[var(--ehon-border)] text-[var(--ehon-pill-ink)]"
+                                style={{ backgroundColor: kindMeta.badgeColor }}
+                              >
+                                <AccommodationKindIcon kind={kind} />
+                                {kindMeta.prefix} {item.start_time}
                               </span>
                               {statusMeta && (
                                 <span
@@ -960,7 +1035,7 @@ export function TripTimeline({
                                 className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[var(--ehon-border)] bg-[#A8D3E6] hover:bg-[#F6D27A] text-[var(--ehon-pill-ink)]"
                               >
                                 <Navigation className="w-3 h-3" />
-                                導航回飯店
+                                {kindMeta.navLabel}
                               </a>
 
                               {hasCoords && (
@@ -1319,6 +1394,19 @@ export function TripTimeline({
                   ))}
                 </select>
               </div>
+
+              <label className="flex items-center gap-2.5 p-3 rounded-2xl border-2 border-[var(--ehon-border)] bg-[var(--ehon-bg)] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={isAccommodation}
+                  onChange={(e) => setIsAccommodation(e.target.checked)}
+                  className="w-4 h-4 accent-[#F2A497] cursor-pointer"
+                />
+                <span className="text-sm font-bold flex items-center gap-1.5">
+                  <BedDouble className="w-4 h-4 shrink-0" />
+                  設為今晚住宿（飯店、過夜飛機、臥鋪火車或夜航渡輪）
+                </span>
+              </label>
 
               <div>
                 <label className="block text-sm font-bold mb-1">備註</label>

@@ -56,6 +56,7 @@ export interface ItineraryItem {
   latitude?: number | null
   longitude?: number | null
   booking_id?: string | null
+  is_accommodation?: boolean | number
   sort_order?: number
   created_at?: string
 }
