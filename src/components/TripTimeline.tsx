@@ -1,5 +1,6 @@
 import {
   ArrowDown,
+  BedDouble,
   Bus,
   CalendarCheck,
   Car,
@@ -67,11 +68,51 @@ function TransportIcon({ mode }: { mode: TransportMode }) {
   }
 }
 
+const HOTEL_NAME_REGEX =
+  /入住|check[\s-]?in|飯店|酒店|旅館|民宿|旅宿|青旅|度假村|渡假村|玻璃屋|木屋|hotel|hostel|airbnb|cabin|lodge|igloo|guesthouse|villa|resort|apartment|\binn\b/i
+
+const HOTEL_STATUS_META = {
+  confirmed: { label: '已確認', color: '#B9DAA5' },
+  pending: { label: '待確認', color: '#F6D27A' },
+  not_booked: { label: '尚未預訂', color: '#F2A497' },
+  cancelled: { label: '已取消', color: '#E5E0D8' },
+} as const
+
 function getDayDateLabel(startDateStr: string, dayNumber: number): string {
   const base = new Date(`${startDateStr}T00:00:00`)
   if (Number.isNaN(base.getTime())) return ''
   base.setDate(base.getDate() + (dayNumber - 1))
   return `${base.getMonth() + 1}/${base.getDate()}`
+}
+
+function getDayDateIso(startDateStr: string, dayNumber: number): string | null {
+  const base = new Date(`${startDateStr}T00:00:00`)
+  if (Number.isNaN(base.getTime())) return null
+  base.setDate(base.getDate() + (dayNumber - 1))
+  const y = base.getFullYear()
+  const m = String(base.getMonth() + 1).padStart(2, '0')
+  const d = String(base.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+function isAccommodationItem(item: ItineraryItem, bookings: Booking[]): boolean {
+  if (item.booking_id) {
+    const linked = bookings.find((b) => b.id === item.booking_id)
+    if (linked?.category === 'hotel') return true
+  }
+  return HOTEL_NAME_REGEX.test(item.place_name)
+}
+
+function bookingCoversDay(booking: Booking, dayIso: string | null): boolean {
+  if (!dayIso || !booking.booking_time) return false
+  const matches = booking.booking_time.match(/\d{4}-\d{2}-\d{2}/g)
+  if (!matches || matches.length === 0) return false
+  if (matches.length >= 2) {
+    const [startIso, endIso] = matches
+    if (startIso === endIso) return dayIso === startIso
+    return dayIso >= startIso && dayIso < endIso
+  }
+  return dayIso === matches[0]
 }
 
 function getTodayDayNumber(trip: Trip | null): number | null {
@@ -313,16 +354,43 @@ export function TripTimeline({
       .sort((a, b) => a.start_time.localeCompare(b.start_time))
   }, [items, safeDay])
 
-  // 計算今天目前進行中與下一站索引
+  const { regularDayItems, accommodationItems } = useMemo(() => {
+    const regular: ItineraryItem[] = []
+    const lodging: ItineraryItem[] = []
+    for (const item of dayItems) {
+      if (isAccommodationItem(item, bookings)) {
+        lodging.push(item)
+      } else {
+        regular.push(item)
+      }
+    }
+    return { regularDayItems: regular, accommodationItems: lodging }
+  }, [dayItems, bookings])
+
+  const currentDayIso = useMemo(
+    () => (trip ? getDayDateIso(trip.start_date, safeDay) : null),
+    [trip, safeDay],
+  )
+
+  const fallbackHotelBookings = useMemo(() => {
+    const linkedIds = new Set(
+      accommodationItems.map((item) => item.booking_id).filter((id): id is string => Boolean(id)),
+    )
+    return bookings.filter(
+      (b) => b.category === 'hotel' && !linkedIds.has(b.id) && bookingCoversDay(b, currentDayIso),
+    )
+  }, [bookings, accommodationItems, currentDayIso])
+
+  // 計算今天目前進行中與下一站索引（針對一般日間行程）
   const todayTimeStatus = useMemo(() => {
-    if (!isViewingToday || dayItems.length === 0) {
+    if (!isViewingToday || regularDayItems.length === 0) {
       return { currentIdx: -1, nextIdx: -1, nextDiffMin: 0 }
     }
     let currentIdx = -1
     let nextIdx = -1
     let nextDiffMin = 0
 
-    dayItems.forEach((item, idx) => {
+    regularDayItems.forEach((item, idx) => {
       const mins = parseTimeToMinutes(item.start_time)
       if (mins === null) return
       if (mins <= nowMinutes) {
@@ -334,7 +402,7 @@ export function TripTimeline({
     })
 
     return { currentIdx, nextIdx, nextDiffMin }
-  }, [isViewingToday, dayItems, nowMinutes])
+  }, [isViewingToday, regularDayItems, nowMinutes])
 
   const geoCount = useMemo(
     () =>
@@ -357,11 +425,11 @@ export function TripTimeline({
     )
   }
 
-  const openCreateModal = () => {
+  const openCreateModal = (presetTime = '09:30') => {
     setModalMode('create')
     setEditingItem(null)
     setFormDay(safeDay)
-    setStartTime('09:30')
+    setStartTime(presetTime)
     setPlaceName('')
     setTransportMode('walk')
     setNotes('')
@@ -496,7 +564,7 @@ export function TripTimeline({
             )}
             <button
               type="button"
-              onClick={openCreateModal}
+              onClick={() => openCreateModal()}
               className="ehon-btn px-4 py-2.5 bg-[#B9DAA5] text-[var(--ehon-pill-ink)] font-bold flex items-center justify-center gap-2 shrink-0"
             >
               <Plus className="w-4 h-4 stroke-[3]" />
@@ -577,18 +645,22 @@ export function TripTimeline({
             mobileView === 'map' ? 'hidden lg:block' : 'block'
           }`}
         >
-          {dayItems.length === 0 ? (
+          {regularDayItems.length === 0 ? (
             <div className="ehon-card p-8 text-center space-y-2">
-              <p className="font-bold">Day {safeDay} 尚未安排行程</p>
+              <p className="font-bold">
+                {accommodationItems.length > 0
+                  ? `Day ${safeDay} 尚未安排日間景點（今晚住宿顯示於下方）`
+                  : `Day ${safeDay} 尚未安排行程`}
+              </p>
               <p className="text-sm text-[var(--ehon-ink-muted)]">
                 點擊上方「新增 Day {safeDay} 行程」開始排程！
               </p>
             </div>
           ) : (
-            dayItems.map((item, idx) => {
+            regularDayItems.map((item, idx) => {
               const linkedBooking = bookings.find((b) => b.id === item.booking_id)
               const isFocused = item.id === focusedItemId
-              const nextItem = dayItems[idx + 1]
+              const nextItem = regularDayItems[idx + 1]
               const transit = nextItem ? estimateTransit(item, nextItem) : null
               const hasCoords = item.latitude != null && item.longitude != null
 
@@ -780,6 +852,288 @@ export function TripTimeline({
               )
             })
           )}
+
+          {/* 當日住宿獨立醒目區塊（置於當天行程下方） */}
+          <div className="ehon-card overflow-hidden mt-4">
+            <div className="px-4 py-2.5 border-b-[3px] border-[var(--ehon-border)] bg-[#F2A497] text-[var(--ehon-pill-ink)] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <BedDouble className="w-4 h-4 shrink-0 stroke-[2.5]" />
+                <span className="text-sm font-bold truncate">
+                  Day {safeDay} 今晚住宿
+                  {getDayDateLabel(trip.start_date, safeDay)
+                    ? `（${getDayDateLabel(trip.start_date, safeDay)}）`
+                    : ''}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => openCreateModal('18:00')}
+                className="text-xs font-bold px-2.5 py-1 rounded-full border-2 border-[var(--ehon-border)] bg-[var(--ehon-surface)] text-[var(--ehon-ink)] hover:bg-[#F6D27A] hover:text-[var(--ehon-pill-ink)] cursor-pointer shrink-0 flex items-center gap-1"
+              >
+                <Plus className="w-3 h-3 stroke-[3]" />
+                新增住宿
+              </button>
+            </div>
+
+            <div className="p-3.5 sm:p-4 space-y-3">
+              {accommodationItems.length === 0 && fallbackHotelBookings.length === 0 ? (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-sm">
+                  <p className="text-[var(--ehon-ink-muted)] font-medium">
+                    Day {safeDay} 尚未設定今晚住宿（可新增住宿行程，或在預訂憑證夾建立飯店憑證）
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => openCreateModal('18:00')}
+                    className="ehon-btn px-3 py-1.5 bg-[#F6D27A] text-[var(--ehon-pill-ink)] text-xs font-bold shrink-0 self-start sm:self-center"
+                  >
+                    ＋ 新增今晚住宿
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {accommodationItems.map((item) => {
+                    const linkedBooking = bookings.find((b) => b.id === item.booking_id)
+                    const safeBookingUrl = linkedBooking
+                      ? getSafeHttpUrl(linkedBooking.booking_url)
+                      : null
+                    const hasCoords = item.latitude != null && item.longitude != null
+                    const mapsQuery = hasCoords
+                      ? `${item.latitude},${item.longitude}`
+                      : encodeURIComponent(linkedBooking?.location || item.place_name)
+                    const statusMeta =
+                      linkedBooking?.status && HOTEL_STATUS_META[linkedBooking.status]
+                        ? HOTEL_STATUS_META[linkedBooking.status]
+                        : null
+                    const isFocused = item.id === focusedItemId
+
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => setFocusedItemId(item.id)}
+                        className={`ehon-card-sm p-3.5 sm:p-4 cursor-pointer transition-transform ${
+                          isFocused ? 'bg-[#F2A497]/20 -translate-y-0.5' : 'bg-[var(--ehon-bg)]'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="space-y-1.5 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[var(--ehon-border)] bg-[#F6D27A] text-[var(--ehon-pill-ink)]">
+                                <Clock className="w-3 h-3" />
+                                入住 {item.start_time}
+                              </span>
+                              {statusMeta && (
+                                <span
+                                  className="inline-flex items-center text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[var(--ehon-border)] text-[var(--ehon-pill-ink)]"
+                                  style={{ backgroundColor: statusMeta.color }}
+                                >
+                                  {statusMeta.label}
+                                </span>
+                              )}
+                              {linkedBooking?.reference_code && (
+                                <code className="px-2 py-0.5 rounded-lg border border-[var(--ehon-border)] bg-[var(--ehon-surface)] text-xs font-bold">
+                                  {linkedBooking.reference_code}
+                                </code>
+                              )}
+                            </div>
+
+                            <h3 className="text-base sm:text-lg font-bold leading-snug">
+                              {item.place_name}
+                            </h3>
+
+                            {linkedBooking?.location && (
+                              <p className="text-xs sm:text-sm text-[var(--ehon-ink-muted)] flex items-center gap-1">
+                                <MapPin className="w-3.5 h-3.5 shrink-0" />
+                                <span>{linkedBooking.location}</span>
+                              </p>
+                            )}
+
+                            {item.notes && (
+                              <p className="text-sm text-[var(--ehon-ink-muted)]">{item.notes}</p>
+                            )}
+
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                              <a
+                                href={`https://www.google.com/maps/search/?api=1&query=${mapsQuery}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[var(--ehon-border)] bg-[#A8D3E6] hover:bg-[#F6D27A] text-[var(--ehon-pill-ink)]"
+                              >
+                                <Navigation className="w-3 h-3" />
+                                導航回飯店
+                              </a>
+
+                              {hasCoords && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    setFocusedItemId(item.id)
+                                    setMobileView('map')
+                                  }}
+                                  className="lg:hidden inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[var(--ehon-border)] bg-[var(--ehon-surface)] text-[var(--ehon-ink)] cursor-pointer"
+                                >
+                                  <MapPin className="w-3.5 h-3.5" />
+                                  地圖定位
+                                </button>
+                              )}
+
+                              {linkedBooking && safeBookingUrl && (
+                                <a
+                                  href={safeBookingUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[var(--ehon-border)] bg-[#B9DAA5] hover:bg-[#F6D27A] text-[var(--ehon-pill-ink)]"
+                                >
+                                  <ExternalLink className="w-3 h-3 shrink-0" />
+                                  開啟訂房連結
+                                </a>
+                              )}
+
+                              {linkedBooking && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    setViewingBookingId(linkedBooking.id)
+                                  }}
+                                  className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[var(--ehon-border)] bg-[#F6D27A] hover:bg-[#B9DAA5] text-[var(--ehon-pill-ink)] cursor-pointer"
+                                >
+                                  <Ticket className="w-3.5 h-3.5" />
+                                  查看 / 修改憑證
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div
+                            className="flex items-center gap-1.5 shrink-0"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => openDuplicateModal(item)}
+                              className="p-2 rounded-xl border-2 border-[var(--ehon-border)] bg-[var(--ehon-surface)] text-[var(--ehon-ink)] hover:bg-[#A8D3E6] hover:text-[var(--ehon-pill-ink)] cursor-pointer"
+                              aria-label="複製住宿行程"
+                              title="複製住宿到其他 Day"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(item)}
+                              className="p-2 rounded-xl border-2 border-[var(--ehon-border)] bg-[var(--ehon-surface)] text-[var(--ehon-ink)] hover:bg-[#F6D27A] hover:text-[var(--ehon-pill-ink)] cursor-pointer"
+                              aria-label="編輯住宿行程"
+                              title="編輯住宿行程"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleConfirmDelete(item)}
+                              className="p-2 rounded-xl border-2 border-[var(--ehon-border)] bg-[var(--ehon-surface)] text-[var(--ehon-ink)] hover:bg-[#F2A497] hover:text-[var(--ehon-pill-ink)] cursor-pointer"
+                              aria-label="刪除住宿行程"
+                              title="刪除住宿行程"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+
+                  {fallbackHotelBookings.map((hotel) => {
+                    const safeBookingUrl = getSafeHttpUrl(hotel.booking_url)
+                    const statusMeta =
+                      hotel.status && HOTEL_STATUS_META[hotel.status]
+                        ? HOTEL_STATUS_META[hotel.status]
+                        : HOTEL_STATUS_META.confirmed
+                    const mapsQuery = encodeURIComponent(hotel.location || hotel.title)
+
+                    return (
+                      <div
+                        key={hotel.id}
+                        className="ehon-card-sm p-3.5 sm:p-4 bg-[var(--ehon-bg)] space-y-1.5"
+                      >
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[var(--ehon-border)] bg-[#A8D3E6] text-[var(--ehon-pill-ink)]">
+                            <BedDouble className="w-3 h-3" />
+                            連住憑證
+                          </span>
+                          <span
+                            className="inline-flex items-center text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[var(--ehon-border)] text-[var(--ehon-pill-ink)]"
+                            style={{ backgroundColor: statusMeta.color }}
+                          >
+                            {statusMeta.label}
+                          </span>
+                          {hotel.reference_code && (
+                            <code className="px-2 py-0.5 rounded-lg border border-[var(--ehon-border)] bg-[var(--ehon-surface)] text-xs font-bold">
+                              {hotel.reference_code}
+                            </code>
+                          )}
+                        </div>
+
+                        <h3 className="text-base sm:text-lg font-bold leading-snug">
+                          {hotel.title}
+                        </h3>
+
+                        {hotel.booking_time && (
+                          <p className="text-xs sm:text-sm text-[var(--ehon-ink-muted)] flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5 shrink-0" />
+                            <span>{hotel.booking_time}</span>
+                          </p>
+                        )}
+
+                        {hotel.location && (
+                          <p className="text-xs sm:text-sm text-[var(--ehon-ink-muted)] flex items-center gap-1">
+                            <MapPin className="w-3.5 h-3.5 shrink-0" />
+                            <span>{hotel.location}</span>
+                          </p>
+                        )}
+
+                        {hotel.notes && (
+                          <p className="text-sm text-[var(--ehon-ink-muted)]">{hotel.notes}</p>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <a
+                            href={`https://www.google.com/maps/search/?api=1&query=${mapsQuery}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[var(--ehon-border)] bg-[#A8D3E6] hover:bg-[#F6D27A] text-[var(--ehon-pill-ink)]"
+                          >
+                            <Navigation className="w-3 h-3" />
+                            導航回飯店
+                          </a>
+                          {safeBookingUrl && (
+                            <a
+                              href={safeBookingUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[var(--ehon-border)] bg-[#B9DAA5] hover:bg-[#F6D27A] text-[var(--ehon-pill-ink)]"
+                            >
+                              <ExternalLink className="w-3 h-3 shrink-0" />
+                              開啟訂房連結
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setViewingBookingId(hotel.id)}
+                            className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl border-2 border-[var(--ehon-border)] bg-[#F6D27A] hover:bg-[#B9DAA5] text-[var(--ehon-pill-ink)] cursor-pointer"
+                          >
+                            <Ticket className="w-3.5 h-3.5" />
+                            查看 / 修改憑證
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </>
+              )}
+            </div>
+          </div>
         </div>
 
         <div

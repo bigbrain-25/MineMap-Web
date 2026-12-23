@@ -4,6 +4,7 @@ import {
   Compass,
   Database,
   HardDrive,
+  Home,
   Monitor,
   Moon,
   RefreshCw,
@@ -401,6 +402,17 @@ function App() {
                 預訂憑證
               </button>
             </nav>
+
+            {/* 返回 MineHub 入口按鈕 */}
+            <a
+              href="https://krkl.site"
+              aria-label="返回 MineHub"
+              title="返回 MineHub"
+              className="ehon-btn p-2 sm:px-3 sm:py-2 bg-[var(--ehon-surface)] text-[var(--ehon-ink)] hover:bg-[#A8D3E6] hover:text-[var(--ehon-pill-ink)] flex items-center gap-1.5 shrink-0"
+            >
+              <Home className="w-4 h-4" />
+              <span className="hidden lg:inline text-xs font-bold">MineHub</span>
+            </a>
 
             {/* 三段主題切換按鈕（跟隨系統 → 淺色 → 暗色） */}
             <button
